@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "trackers": {
+      "$deviceId": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.admin === true",
+        "state": {
+          ".validate": "newData.hasChildren(['deviceId', 'timestamp', 'connection'])"
+        },
+        "events": {
+          "$eventId": {
+            ".validate": "newData.hasChildren(['timestamp', 'eventType', 'message'])"
+          }
+        }
+      }
+    }
+  }
+}

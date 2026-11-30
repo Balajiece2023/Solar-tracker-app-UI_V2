@@ -1,0 +1,44 @@
+[
+  {
+    "id": "hero_tracker",
+    "enabled": true,
+    "order": 0,
+    "size": "Full"
+  },
+  {
+    "id": "battery_storage",
+    "enabled": true,
+    "order": 1,
+    "size": "Medium"
+  },
+  {
+    "id": "motor_kinematics",
+    "enabled": true,
+    "order": 2,
+    "size": "Medium"
+  },
+  {
+    "id": "weather_overview",
+    "enabled": true,
+    "order": 3,
+    "size": "Full"
+  },
+  {
+    "id": "kpi_grid",
+    "enabled": true,
+    "order": 4,
+    "size": "Full"
+  },
+  {
+    "id": "historical_trends",
+    "enabled": true,
+    "order": 5,
+    "size": "Full"
+  },
+  {
+    "id": "system_health",
+    "enabled": true,
+    "order": 6,
+    "size": "Full"
+  }
+]

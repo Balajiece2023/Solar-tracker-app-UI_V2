@@ -1,0 +1,149 @@
+{
+    "min_angle": 0.0,
+    "max_angle": 60.0,
+    "threshold_current": 5.0,
+    "latitude": 13.0827,
+    "longitude": 80.2707,
+    "ethernet_ip": "192.168.1.120",
+    "ethernet_port": 5020,
+    "smtp_server": "smtp.gmail.com",
+    "smtp_port": 587,
+    "smtp_use_tls": true,
+    "email_sender": "",
+    "email_password": "",
+    "email_recipients": "",
+    "email_interval_minutes": 60,
+    "email_enabled": false,
+    "device_id": "TRACKER001",
+    "firebase_database_url": "",
+    "firebase_api_key": "",
+    "firebase_sync_enabled": false,
+    "firebase_heartbeat_seconds": 60,
+    "weather_modes": {
+        "WIND": {
+            "name": "WIND",
+            "param_label": "Wind Speed (km/h)",
+            "operator": ">",
+            "enabled": true,
+            "priority": 2,
+            "thresholds": [
+                {
+                    "level": 1,
+                    "label": "\ud83d\udfe1 Level 1: Moderate / Warning",
+                    "tx_cmd": "SETANG-65",
+                    "environment": "HIGH_WIND",
+                    "threshold": 10.0
+                },
+                {
+                    "level": 2,
+                    "label": "\ud83d\udfe0 Level 2: High / Severe Risk",
+                    "tx_cmd": "SETANG-80",
+                    "environment": "EXTREME_WIND",
+                    "threshold": 20.0
+                },
+                {
+                    "level": 3,
+                    "label": "\ud83d\udd34 Level 3: Extreme / Storm Force",
+                    "tx_cmd": "SETANG-95",
+                    "environment": "CYCLONE",
+                    "threshold": 30.0
+                }
+            ],
+            "threshold": 10.0,
+            "tx_cmd": "SETANG-65",
+            "environment": "HIGH_WIND"
+        },
+        "RAIN": {
+            "name": "RAIN",
+            "param_label": "Rain Rate (mm/h) & Daily Accum (mm)",
+            "operator": ">",
+            "enabled": true,
+            "priority": 3,
+            "thresholds": [
+                {
+                    "level": 1,
+                    "label": "Level 1: Light Rain (Wash)",
+                    "threshold_rate": 5.0,
+                    "threshold_daily": 10.0,
+                    "tx_cmd": "SETANG-110",
+                    "environment": "RAINY"
+                },
+                {
+                    "level": 2,
+                    "label": "Level 2: Heavy Rain (Drain Runoff)",
+                    "threshold_rate": 20.0,
+                    "threshold_daily": 30.0,
+                    "tx_cmd": "SETANG-125",
+                    "environment": "HEAVY_RAIN"
+                },
+                {
+                    "level": 3,
+                    "label": "Level 3: Torrential Storm (Steep Shed)",
+                    "threshold_rate": 45.0,
+                    "threshold_daily": 60.0,
+                    "tx_cmd": "SETANG-140",
+                    "environment": "HEAVY_RAIN"
+                }
+            ],
+            "threshold_rate": 5.0,
+            "threshold_daily": 10.0,
+            "tx_cmd": "SETANG-110",
+            "environment": "RAINY"
+        },
+        "FLOOD": {
+            "name": "FLOOD",
+            "param_label": "Hardware Flood Water Probe (float == 1.0)",
+            "operator": "==",
+            "threshold": 1.0,
+            "tx_cmd": "SETANG-95",
+            "environment": "FLOODING",
+            "priority": 1,
+            "enabled": true
+        },
+        "SNOW": {
+            "name": "SNOW",
+            "param_label": "Temperature (\u00b0C)",
+            "operator": "<=",
+            "enabled": true,
+            "priority": 4,
+            "thresholds": [
+                {
+                    "level": 1,
+                    "label": "Level 1: Cold Frost Warning",
+                    "threshold": 3.0,
+                    "tx_cmd": "SETANG-115",
+                    "environment": "COLD"
+                },
+                {
+                    "level": 2,
+                    "label": "Level 2: Freezing / Snow Risk",
+                    "threshold": 0.0,
+                    "tx_cmd": "SETANG-135",
+                    "environment": "COLD"
+                },
+                {
+                    "level": 3,
+                    "label": "Level 3: Deep Freeze / Blizzard",
+                    "threshold": -5.0,
+                    "tx_cmd": "SETANG-150",
+                    "environment": "COLD"
+                }
+            ],
+            "threshold": 3.0,
+            "tx_cmd": "SETANG-115",
+            "environment": "COLD"
+        }
+    },
+    "collision_pairs": {
+        "WIND+RAIN": "SETANG-95",
+        "WIND+FLOOD": "SETANG-95",
+        "RAIN+FLOOD": "SETANG-95",
+        "WIND+SNOW": "SETANG-95",
+        "RAIN+SNOW": "SETANG-125"
+    },
+    "position_modes": {
+        "east_tx": "SETANG-50",
+        "west_tx": "SETANG-140",
+        "flat_tx": "SETANG-95"
+    }
+}

@@ -1,0 +1,36 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environment
+.venv/
+venv/
+env/
+ENV/
+build/
+dist/
+*.egg-info/
+
+# Databases & Runtime State
+*.db
+*.db-journal
+*.sqlite3
+*.log
+logs/
+
+# Local Environment Variables
+.env
+!.env.example
+
+# PyInstaller temporary files
+*.spec.bak
+
+# IDE & OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak

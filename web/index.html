@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="description" content="Solar Tracker Live Mobile Telemetry Monitoring Dashboard">
+  <title>Solar Tracker Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- Top App Bar -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-icon">☀️</div>
+      <div class="brand-text">
+        <h1 class="brand-title">SOLAR TRACKER</h1>
+        <div class="brand-sub">Live Cloud Telemetry</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div id="connBadge" class="badge badge-disconnected">
+        <span class="badge-dot"></span>
+        <span id="connText">OFFLINE</span>
+      </div>
+      <button id="configModalBtn" class="icon-btn" title="Firebase Settings" aria-label="Settings">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="nav-tabs" role="tablist">
+    <button id="tabDashboard" class="tab-btn active" role="tab" aria-selected="true" aria-controls="pageDashboard">
+      <span class="tab-icon">📊</span>
+      <span>Dashboard</span>
+    </button>
+    <button id="tabEvents" class="tab-btn" role="tab" aria-selected="false" aria-controls="pageEvents">
+      <span class="tab-icon">🔔</span>
+      <span>Events <span id="eventCountBadge" class="count-pill">0</span></span>
+    </button>
+  </nav>
+
+  <!-- Main Content Container -->
+  <main class="content-container">
+
+    <!-- TAB 1: DASHBOARD PAGE -->
+    <section id="pageDashboard" class="tab-page active" role="tabpanel">
+
+      <!-- Status Hero Card -->
+      <div class="hero-card">
+        <div class="hero-meta">
+          <div class="meta-item">
+            <span class="meta-label">Device ID</span>
+            <span id="txtDeviceId" class="meta-value">TRACKER001</span>
+          </div>
+          <div class="meta-item text-right">
+            <span class="meta-label">Last Updated</span>
+            <span id="txtLastUpdate" class="meta-value mono">--:--:--</span>
+          </div>
+        </div>
+        <div class="hero-divider"></div>
+        <div class="hero-status-row">
+          <div class="status-indicator-box">
+            <span class="sub-label">Tracker Status</span>
+            <span id="txtDeviceStatus" class="status-chip chip-normal">NORMAL</span>
+          </div>
+          <div class="status-indicator-box text-right">
+            <span class="sub-label">Threshold Monitor</span>
+            <span id="txtThresholdStatus" class="status-chip chip-normal">NORMAL</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Angle Card (LCD Aesthetic) -->
+      <div class="card angle-card">
+        <div class="card-header">
+          <div class="card-title">TRACKER ANGLE</div>
+          <span id="angleAlignBadge" class="badge badge-aligned">ALIGNED (±5°)</span>
+        </div>
+        <div class="angle-display-container">
+          <div class="lcd-box">
+            <span class="lcd-label">CURRENT</span>
+            <div class="lcd-val-wrap">
+              <span id="txtCurrentAngle" class="lcd-number">0</span>
+              <span class="lcd-deg">°</span>
+            </div>
+          </div>
+          <div class="angle-separator">⟶</div>
+          <div class="lcd-box secondary">
+            <span class="lcd-label">TARGET</span>
+            <div class="lcd-val-wrap">
+              <span id="txtTargetAngle" class="lcd-number">0</span>
+              <span class="lcd-deg">°</span>
+            </div>
+          </div>
+        </div>
+        <div class="angle-limits-row">
+          <span class="limit-tag">Min: <strong id="txtMinAngle">0.0</strong>°</span>
+          <span class="limit-tag">Max: <strong id="txtMaxAngle">60.0</strong>°</span>
+        </div>
+      </div>
+
+      <!-- Electrical Telemetry Grid -->
+      <div class="metrics-grid">
+
+        <!-- Motor Current Card -->
+        <div id="motorCard" class="metric-card">
+          <div class="metric-header">
+            <span class="metric-title">Motor Current</span>
+            <span id="motorBadge" class="badge-mini">NOMINAL</span>
+          </div>
+          <div class="metric-body">
+            <span id="txtMotorCurrent" class="metric-value mono">0.00</span>
+            <span class="metric-unit">A</span>
+          </div>
+          <div class="metric-footer">
+            <span>Threshold: <strong id="txtThresholdCurrent">5.00</strong> A</span>
+          </div>
+        </div>
+
+        <!-- PV Solar Input Voltage Card -->
+        <div id="pvCard" class="metric-card">
+          <div class="metric-header">
+            <span class="metric-title">PV Solar Input</span>
+            <span id="pvBadge" class="badge-mini">ACTIVE</span>
+          </div>
+          <div class="metric-body">
+            <span id="txtPvVoltage" class="metric-value mono">0.00</span>
+            <span class="metric-unit">V</span>
+          </div>
+          <div class="metric-footer">
+            <span>Solar Array Generation</span>
+          </div>
+        </div>
+
+        <!-- Battery / System Voltage Card -->
+        <div id="voltageCard" class="metric-card">
+          <div class="metric-header">
+            <span class="metric-title">Battery Voltage</span>
+            <span id="voltageBadge" class="badge-mini">HEALTHY</span>
+          </div>
+          <div class="metric-body">
+            <span id="txtVoltage" class="metric-value mono">0.00</span>
+            <span class="metric-unit">V</span>
+          </div>
+          <div class="metric-footer">
+            <span>Cell Potential</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Location Card -->
+      <div class="card location-card">
+        <div class="card-header">
+          <div class="card-title">GEOGRAPHIC LOCATION</div>
+          <span class="sub-label">GPS Coordinates</span>
+        </div>
+        <div class="coords-row">
+          <div class="coord-box">
+            <span class="coord-label">Latitude</span>
+            <span id="txtLatitude" class="coord-value mono">13.0827°</span>
+          </div>
+          <div class="coord-box">
+            <span class="coord-label">Longitude</span>
+            <span id="txtLongitude" class="coord-value mono">80.2707°</span>
+          </div>
+        </div>
+        <div class="location-actions">
+          <a id="btnOpenMaps" href="https://maps.google.com/?q=13.0827,80.2707" target="_blank" rel="noopener noreferrer" class="map-link-btn">
+            🗺️ Open in Google Maps
+          </a>
+        </div>
+      </div>
+
+      <!-- Notice Banner -->
+      <div class="notice-banner">
+        🔒 <strong>Read-Only Monitoring:</strong> Configuration and manual control commands are restricted to the primary Windows application.
+      </div>
+
+    </section>
+
+    <!-- TAB 2: RECENT EVENTS PAGE -->
+    <section id="pageEvents" class="tab-page" role="tabpanel">
+      <div class="card events-card">
+        <div class="card-header">
+          <div class="card-title">CRITICAL EVENT LOG</div>
+          <button id="btnClearEventsView" class="btn-subtle" title="Clear local list">Clear View</button>
+        </div>
+        <p class="events-hint">Displays recent threshold violations, interrupts, and communication events (retained up to 50 items).</p>
+        <ul id="eventsList" class="events-list">
+          <li class="event-empty">No events recorded yet.</li>
+        </ul>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Configuration Modal Dialog -->
+  <dialog id="configDialog" class="config-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 class="modal-title">⚙️ Firebase Connection</h2>
+        <button id="btnCloseModal" class="btn-close" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">Enter your Firebase Realtime Database URL to subscribe to tracker telemetry:</p>
+        
+        <label for="cfgDbUrl" class="input-label">Realtime Database URL</label>
+        <input type="url" id="cfgDbUrl" class="text-input" placeholder="https://your-project-default-rtdb.firebaseio.com">
+
+        <label for="cfgDeviceId" class="input-label">Device / TCU ID</label>
+        <input type="text" id="cfgDeviceId" class="text-input" value="TRACKER001" placeholder="e.g. TRACKER001">
+
+        <label for="cfgAuthKey" class="input-label">Auth Token / Secret (Optional)</label>
+        <input type="password" id="cfgAuthKey" class="text-input" placeholder="Optional token if authentication rules apply">
+
+        <div class="modal-actions">
+          <button id="btnSaveConfig" class="btn-primary">Save & Connect</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Core App Scripts (Modular, Zero External Dependencies) -->
+  <script src="app.js"></script>
+</body>
+</html>
