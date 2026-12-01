@@ -30,6 +30,7 @@ class WeatherModeService(QObject):
     """
     # Signals
     mode_triggered = Signal(str, str, str)  # mode_name, tx_cmd, environment
+    tier_triggered = Signal(str, int, str, str)  # mode_name, level, tx_cmd, environment
     flood_detected = Signal(str)            # message for modal popup
     collision_resolved = Signal(str, str)   # pair_name (e.g. "WIND+RAIN"), tx_cmd
     config_updated = Signal()
@@ -168,6 +169,7 @@ class WeatherModeService(QObject):
         super().__init__()
         self._config = self._load_config()
         self._last_trigger_times: Dict[str, float] = {}
+        self._current_tiers: Dict[str, int] = {}  # Tracks currently active tier level (1, 2, 3) per mode
         self._cooldown_seconds = 15.0  # Prevent rapid command spamming
         self._active_modes: set = set()
         self._latest_tracker_data: Optional[TrackerData] = None
@@ -179,17 +181,25 @@ class WeatherModeService(QObject):
 
     def _load_config(self) -> Dict[str, Any]:
         """Loads configuration from JSON file or initializes defaults."""
-        data = dict(self.DEFAULT_CONFIG)
+        data = json.loads(json.dumps(self.DEFAULT_CONFIG))
         if os.path.exists(CONFIG_PATH):
             try:
                 with open(CONFIG_PATH, "r", encoding="utf-8") as f:
                     file_data = json.load(f)
                     if "weather_modes" in file_data:
-                        data["weather_modes"] = file_data["weather_modes"]
+                        for k, v in file_data["weather_modes"].items():
+                            if k in data["weather_modes"]:
+                                data["weather_modes"][k].update(v)
+                                if ("thresholds" not in v or len(v.get("thresholds", [])) < 3) and "thresholds" in self.DEFAULT_CONFIG["weather_modes"].get(k, {}):
+                                    data["weather_modes"][k]["thresholds"] = json.loads(json.dumps(
+                                        self.DEFAULT_CONFIG["weather_modes"][k]["thresholds"]
+                                    ))
+                            else:
+                                data["weather_modes"][k] = v
                     if "collision_pairs" in file_data:
-                        data["collision_pairs"] = file_data["collision_pairs"]
+                        data["collision_pairs"].update(file_data["collision_pairs"])
                     if "position_modes" in file_data:
-                        data["position_modes"] = file_data["position_modes"]
+                        data["position_modes"].update(file_data["position_modes"])
             except Exception as e:
                 app_logger.error(f"Error loading weather mode config from {CONFIG_PATH}: {e}")
         return data
@@ -347,37 +357,114 @@ class WeatherModeService(QObject):
         self._latest_weather_data = data
         self._evaluate_weather_thresholds(data)
 
-    def _evaluate_weather_thresholds(self, data: WeatherData):
-        """Evaluates live meteorological readings and checks for collisions."""
-        active_triggers: List[Tuple[str, Dict[str, Any]]] = []
+    def _find_active_tier_wind(self, cfg: Dict[str, Any], wind_speed: float) -> Optional[Dict[str, Any]]:
+        """Evaluates WIND against 3 threshold tiers (Level 3 -> Level 2 -> Level 1)."""
+        thresholds = cfg.get("thresholds", [])
+        if thresholds:
+            sorted_t = sorted(thresholds, key=lambda x: x.get("level", 0), reverse=True)
+            for t in sorted_t:
+                val = float(t.get("threshold", 999.0))
+                if wind_speed >= val:
+                    return t
+            return None
+        single_th = float(cfg.get("threshold", 45.0))
+        if wind_speed >= single_th:
+            return {
+                "level": 1,
+                "label": "Wind Threshold",
+                "threshold": single_th,
+                "tx_cmd": cfg.get("tx_cmd", "SETANG-95"),
+                "environment": cfg.get("environment", "HIGH_WIND"),
+            }
+        return None
 
-        # 1. Check WIND
+    def _find_active_tier_rain(self, cfg: Dict[str, Any], rain_rate: float, rain_daily: float) -> Optional[Dict[str, Any]]:
+        """Evaluates RAIN against 3 threshold tiers (Rate or Daily Accumulation)."""
+        thresholds = cfg.get("thresholds", [])
+        if thresholds:
+            sorted_t = sorted(thresholds, key=lambda x: x.get("level", 0), reverse=True)
+            for t in sorted_t:
+                r_rate = float(t.get("threshold_rate", 999.0))
+                r_daily = float(t.get("threshold_daily", 999.0))
+                if rain_rate >= r_rate or rain_daily >= r_daily:
+                    return t
+            return None
+        th_rate = float(cfg.get("threshold_rate", 15.0))
+        th_daily = float(cfg.get("threshold_daily", 30.0))
+        if rain_rate >= th_rate or rain_daily >= th_daily:
+            return {
+                "level": 1,
+                "label": "Rain Threshold",
+                "threshold_rate": th_rate,
+                "threshold_daily": th_daily,
+                "tx_cmd": cfg.get("tx_cmd", "SETANG-125"),
+                "environment": cfg.get("environment", "RAINY"),
+            }
+        return None
+
+    def _find_active_tier_snow(self, cfg: Dict[str, Any], temp: float) -> Optional[Dict[str, Any]]:
+        """Evaluates SNOW against 3 threshold tiers (Temperature <= threshold)."""
+        thresholds = cfg.get("thresholds", [])
+        if thresholds:
+            sorted_t = sorted(thresholds, key=lambda x: x.get("level", 0), reverse=True)
+            for t in sorted_t:
+                val = float(t.get("threshold", -999.0))
+                if temp <= val:
+                    return t
+            return None
+        single_th = float(cfg.get("threshold", 2.0))
+        if temp <= single_th:
+            return {
+                "level": 1,
+                "label": "Snow Threshold",
+                "threshold": single_th,
+                "tx_cmd": cfg.get("tx_cmd", "SETANG-145"),
+                "environment": cfg.get("environment", "COLD"),
+            }
+        return None
+
+    def _evaluate_weather_thresholds(self, data: WeatherData):
+        """Evaluates live meteorological readings across all 3 threshold tiers and checks for collisions."""
+        active_triggers: List[Tuple[str, Dict[str, Any], Dict[str, Any]]] = []
+
+        # 1. Check WIND (3 Tiers)
         wind_cfg = self.get_mode_config("WIND")
         if wind_cfg.get("enabled", True):
-            thresh = float(wind_cfg.get("threshold", 45.0))
-            if data.wind_speed >= thresh:
-                active_triggers.append(("WIND", wind_cfg))
+            w_tier = self._find_active_tier_wind(wind_cfg, data.wind_speed)
+            if w_tier:
+                active_triggers.append(("WIND", w_tier, wind_cfg))
+            else:
+                self._current_tiers["WIND"] = 0
 
-        # 2. Check RAIN (Rate or Daily Accumulation)
+        # 2. Check RAIN (3 Tiers: Rate or Daily Accumulation)
         rain_cfg = self.get_mode_config("RAIN")
         if rain_cfg.get("enabled", True):
-            thresh_rate = float(rain_cfg.get("threshold_rate", 15.0))
-            thresh_daily = float(rain_cfg.get("threshold_daily", 30.0))
-            if data.rain_rate >= thresh_rate or getattr(data, "rain_daily", 0.0) >= thresh_daily:
-                active_triggers.append(("RAIN", rain_cfg))
+            r_tier = self._find_active_tier_rain(rain_cfg, data.rain_rate, getattr(data, "rain_daily", 0.0))
+            if r_tier:
+                active_triggers.append(("RAIN", r_tier, rain_cfg))
+            else:
+                self._current_tiers["RAIN"] = 0
 
-        # 3. Check SNOW (Temperature <= threshold)
+        # 3. Check SNOW (3 Tiers: Temperature <= threshold)
         snow_cfg = self.get_mode_config("SNOW")
         if snow_cfg.get("enabled", True):
-            thresh_temp = float(snow_cfg.get("threshold", 2.0))
-            if data.temperature <= thresh_temp:
-                active_triggers.append(("SNOW", snow_cfg))
+            s_tier = self._find_active_tier_snow(snow_cfg, data.temperature)
+            if s_tier:
+                active_triggers.append(("SNOW", s_tier, snow_cfg))
+            else:
+                self._current_tiers["SNOW"] = 0
 
-        # 4. Check FLOOD from tracker
+        # 4. Check FLOOD from tracker (Single tier: aux_float == 1.0)
         if self._latest_tracker_data and self._latest_tracker_data.is_flood_detected:
             flood_cfg = self.get_mode_config("FLOOD")
             if flood_cfg.get("enabled", True):
-                active_triggers.append(("FLOOD", flood_cfg))
+                flood_tier = {
+                    "level": 1,
+                    "label": "Hardware Flood Water Probe",
+                    "tx_cmd": flood_cfg.get("tx_cmd", "SETANG-95"),
+                    "environment": flood_cfg.get("environment", "FLOODING"),
+                }
+                active_triggers.append(("FLOOD", flood_tier, flood_cfg))
 
         if not active_triggers:
             return
@@ -390,16 +477,22 @@ class WeatherModeService(QObject):
             pair_key = f"{mode_names[0]}+{mode_names[1]}"
             last_pair_time = self._last_trigger_times.get(pair_key, 0.0)
 
-            if now - last_pair_time > self._cooldown_seconds:
+            tiers_changed = any(
+                t[1].get("level", 1) != self._current_tiers.get(t[0], 0)
+                for t in active_triggers
+            )
+
+            if tiers_changed or (now - last_pair_time > self._cooldown_seconds):
                 self._last_trigger_times[pair_key] = now
+                for t in active_triggers:
+                    self._current_tiers[t[0]] = t[1].get("level", 1)
+
                 tx_cmd = self.get_collision_pair_tx(pair_key)
                 app_logger.warning(f"Multiple thresholds met simultaneously ({pair_key})! Dispatched saved collision TX: {tx_cmd}")
 
-                # Dispatch saved pair TX
                 self.send_tx_command(tx_cmd)
 
-                # Prioritize environment of highest priority mode
-                sorted_triggers = sorted(active_triggers, key=lambda t: t[1].get("priority", 99))
+                sorted_triggers = sorted(active_triggers, key=lambda t: t[2].get("priority", 99))
                 top_env = sorted_triggers[0][1].get("environment", "HIGH_WIND")
                 self.activate_scenario(top_env)
 
@@ -408,18 +501,26 @@ class WeatherModeService(QObject):
 
         # CASE B: Single Threshold Active
         elif len(active_triggers) == 1:
-            name, cfg = active_triggers[0]
+            name, tier, parent_cfg = active_triggers[0]
+            level = tier.get("level", 1)
+            prev_level = self._current_tiers.get(name, 0)
             last_time = self._last_trigger_times.get(name, 0.0)
-            if now - last_time > self._cooldown_seconds:
-                self._last_trigger_times[name] = now
-                tx_cmd = cfg.get("tx_cmd", "SETANG-95")
-                env = cfg.get("environment", "")
-                app_logger.info(f"Threshold exceeded for mode {name}! Dispatched TX: {tx_cmd}")
 
+            tier_changed = (level != prev_level)
+            cooldown_passed = (now - last_time > self._cooldown_seconds)
+
+            if tier_changed or cooldown_passed:
+                self._current_tiers[name] = level
+                self._last_trigger_times[name] = now
+                tx_cmd = tier.get("tx_cmd", parent_cfg.get("tx_cmd", "SETANG-95"))
+                env = tier.get("environment", parent_cfg.get("environment", ""))
+
+                app_logger.info(f"Threshold Level {level} hit for mode {name}! Dispatched TX: {tx_cmd}, Env: {env}")
                 self.send_tx_command(tx_cmd)
                 if env:
                     self.activate_scenario(env)
                 self.mode_triggered.emit(name, tx_cmd, env)
+                self.tier_triggered.emit(name, level, tx_cmd, env)
 
 
 weather_mode_service = WeatherModeService()

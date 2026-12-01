@@ -110,12 +110,10 @@ class RealSolarPanelTracker(QWidget):
             if self._motor_spin_angle >= 360.0:
                 self._motor_spin_angle -= 360.0
 
-        # Check for motor overcurrent condition (>2.5A or scenario alert)
+        # Check for motor overcurrent condition (>2.5A real hardware draw)
         is_overcurrent = (
             self._motor_current > 2.5
             or "OVERCURRENT" in self._motor_state
-            or "OVERCURRENT" in getattr(self._scenario_state.primary_scenario, "name", "")
-            or any("OVERCURRENT" in getattr(s, "name", "") for s in self._scenario_state.active_scenarios)
         )
 
         # Spawn rising smoke puffs from motor casing if overcurrent
@@ -166,8 +164,6 @@ class RealSolarPanelTracker(QWidget):
         is_overcurrent = (
             self._motor_current > 2.5
             or "OVERCURRENT" in self._motor_state
-            or "OVERCURRENT" in getattr(self._scenario_state.primary_scenario, "name", "")
-            or any("OVERCURRENT" in getattr(s, "name", "") for s in self._scenario_state.active_scenarios)
         )
 
         # -------------------------------------------------------------
@@ -654,7 +650,7 @@ class RealSolarPanelTracker(QWidget):
             status_col = QColor("#10B981")
         elif is_moving:
             chevron = "▶▶" if "WEST" in self._motor_state else "◀◀"
-            status_text = f"{chevron} Slew Moving • {self._motor_current:.2f}A"
+            status_text = f"{chevron} Motor Moving • {self._motor_current:.2f}A"
             status_col = QColor("#0284C7")
         else:
             status_text = f"Delta {self._tracking_error:.2f}° • {self._pv_power:.0f}W"

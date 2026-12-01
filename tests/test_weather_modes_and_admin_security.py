@@ -342,6 +342,54 @@ class TestWeatherModesAndAdminSecurity(unittest.TestCase):
         self.assertTrue(dlg_wind_admin.tier_widgets[1]["tx_input"].isEnabled())
         self.assertTrue(dlg_wind_admin.tier_widgets[2]["tx_input"].isEnabled())
 
+    # -------------------------------------------------------------------------
+    # 8. Cleanup: Simulator Removal, Motor Schematic, Single Battery & Tracker UI
+    # -------------------------------------------------------------------------
+    def test_ui_cleanup_motor_battery_and_tracker_page(self):
+        from ui.components.header import Header
+        from ui.pages.overview_page import OverviewPage
+
+        # 1. Header has no simulator button
+        hdr = Header()
+        self.assertFalse(hasattr(hdr, "sim_btn"))
+
+        # 2. OverviewPage has no simulator button, one battery schematic, and Motor Schematic
+        ov = OverviewPage()
+        self.assertFalse(hasattr(ov, "btn_simulator"))
+        self.assertFalse(hasattr(ov, "arc_battery"))
+        self.assertTrue(hasattr(ov, "animated_battery"))
+        self.assertIn("MOTOR SCHEMATIC", ov.motor_hdr.text().upper())
+
+        # Sync exact DATA- frame values (rem_cap=1179, design_cap=1500) without fake recalc
+        td = TrackerData(
+            current_angle=12.5,
+            target_angle=15.0,
+            battery_voltage=14.25,
+            battery_current=-0.35,
+            battery_soc=78.0,
+            design_capacity=1500.0,
+            remaining_capacity_ah=1179.0,
+            motor_current=0.23,
+            motor_voltage=12.4,
+        )
+        ov.update_tracker_data(td)
+        self.assertEqual(ov.animated_battery.remaining_capacity, 1179.0)
+        self.assertEqual(ov.animated_battery.design_capacity, 1500.0)
+        self.assertEqual(ov.animated_battery._format_capacity_str(), "1179 / 1500 mAh")
+        self.assertEqual(ov.animated_motor.motor_current, 0.23)
+
+        # 3. TrackerPage has no Manual Jog / Astronomical Presets / Actuator Motion State, and fixed footer
+        tp = TrackerPage()
+        self.assertFalse(hasattr(tp, "jog_box"))
+        self.assertFalse(hasattr(tp, "preset_box"))
+        self.assertFalse(hasattr(tp, "motor_state_lbl"))
+        self.assertFalse(hasattr(tp, "foot_motor"))
+        self.assertEqual(tp.footer_frame.objectName(), "footerFrame")
+        tp.update_data(td)
+        self.assertEqual(tp.foot_angle.text(), "+12.5°")
+        self.assertEqual(tp.foot_tgt.text(), "+15.0°")
+        self.assertEqual(tp.foot_err.text(), "2.50°")
+
 
 if __name__ == "__main__":
     unittest.main()

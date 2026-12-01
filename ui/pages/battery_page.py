@@ -54,10 +54,10 @@ class BatteryPage(QWidget):
         kpi_row = QHBoxLayout()
         kpi_row.setSpacing(14)
 
-        self.kpi_soc = self._create_kpi_card("STATE OF CHARGE", "85.0%", "🔋", COLOR_SUCCESS)
-        self.kpi_volt = self._create_kpi_card("TERMINAL VOLTAGE", "12.65 V", "⚡", "#8B5CF6")
-        self.kpi_curr = self._create_kpi_card("NET BATTERY CURRENT", "+2.40 A", "🔄", COLOR_CYAN)
-        self.kpi_power = self._create_kpi_card("STORAGE POWER", "30.4 W", "💡", COLOR_PRIMARY_BLUE)
+        self.kpi_soc = self._create_kpi_card("STATE OF CHARGE", "--%", "🔋", COLOR_SUCCESS)
+        self.kpi_volt = self._create_kpi_card("TERMINAL VOLTAGE", "-- V", "⚡", "#8B5CF6")
+        self.kpi_curr = self._create_kpi_card("NET BATTERY CURRENT", "-- A", "🔄", COLOR_CYAN)
+        self.kpi_power = self._create_kpi_card("STORAGE POWER", "-- W", "💡", COLOR_PRIMARY_BLUE)
 
         kpi_row.addWidget(self.kpi_soc)
         kpi_row.addWidget(self.kpi_volt)
@@ -106,15 +106,15 @@ class BatteryPage(QWidget):
         # Capacity metrics grid
         cap_grid = QGridLayout()
         cap_grid.setSpacing(12)
-        self.des_cap_lbl = self._create_stat_box("Design Capacity", "100.0 Ah")
-        self.rem_cap_lbl = self._create_stat_box("Remaining Capacity", "85.0 Ah")
-        self.state_lbl = self._create_stat_box("Operating State", "BULK CHARGE")
-        self.soh_lbl = self._create_stat_box("State of Health (SOH)", "98.5%")
+        self.des_cap_lbl = self._create_stat_box("Design Capacity", "--")
+        self.rem_cap_lbl = self._create_stat_box("Remaining Capacity", "--")
+        self.state_lbl = self._create_stat_box("Operating State", "AWAITING DATA")
+        self.raw_mv_lbl = self._create_stat_box("Raw Cell Voltage (mV)", "-- mV")
 
         cap_grid.addWidget(self.des_cap_lbl, 0, 0)
         cap_grid.addWidget(self.rem_cap_lbl, 0, 1)
         cap_grid.addWidget(self.state_lbl, 1, 0)
-        cap_grid.addWidget(self.soh_lbl, 1, 1)
+        cap_grid.addWidget(self.raw_mv_lbl, 1, 1)
         sl.addLayout(cap_grid)
 
         middle_row.addWidget(soc_card, 1)
@@ -204,17 +204,23 @@ class BatteryPage(QWidget):
         # SOC Bar
         self.soc_bar.setValue(int(round(data.battery_soc)))
 
-        # Capacity
-        rem = (data.battery_soc / 100.0) * data.design_capacity
-        self.des_cap_lbl.v.setText(f"{data.design_capacity:.1f} Ah")
-        self.rem_cap_lbl.v.setText(f"{rem:.1f} Ah")
+        # Capacity (strictly synced to dataframe values: design_cap & rem_cap)
+        unit = "mAh" if data.design_capacity >= 200 else "Ah"
+        if unit == "mAh":
+            self.des_cap_lbl.v.setText(f"{int(round(data.design_capacity))} mAh")
+            self.rem_cap_lbl.v.setText(f"{int(round(data.remaining_capacity_ah))} mAh")
+        else:
+            self.des_cap_lbl.v.setText(f"{data.design_capacity:.1f} Ah")
+            self.rem_cap_lbl.v.setText(f"{data.remaining_capacity_ah:.1f} Ah")
 
-        if data.battery_current > 0.5:
-            self.state_lbl.v.setText("CHARGING (BULK)")
-        elif data.battery_current < -0.5:
+        self.raw_mv_lbl.v.setText(f"{data.battery_voltage_mv} mV")
+
+        if data.battery_current > 0.05:
+            self.state_lbl.v.setText("CHARGING")
+        elif data.battery_current < -0.05:
             self.state_lbl.v.setText("DISCHARGING")
         else:
-            self.state_lbl.v.setText("FLOAT / IDLE")
+            self.state_lbl.v.setText("IDLE / FLOAT")
 
         # Real-time chart update
         self.volt_data.append(data.battery_voltage)

@@ -49,17 +49,13 @@ class ScenarioRulesEngine:
                 timestamp=datetime.now(),
             )
 
-        # 1. Connection check
-        if not is_connected or tracker.connection_state == "DISCONNECTED":
-            active_scenarios.add(ScenarioType.COMM_FAILURE)
-
-        # 2. Nighttime check: Solar radiation <= 5.0 and time between 18:30 and 06:00
+        # 1. Nighttime check: Solar radiation <= 5.0 and time between 18:30 and 06:00
         cur_hour = datetime.now().hour + (datetime.now().minute / 60.0)
         is_night = (cur_hour >= 18.5 or cur_hour < 5.8) and (weather.solar_radiation is None or weather.solar_radiation < 15.0)
         if is_night:
             active_scenarios.add(ScenarioType.NIGHT)
 
-        # 3. Wind Evaluation with Hysteresis
+        # 2. Wind Evaluation with Hysteresis
         wind_speed = weather.wind_speed or 0.0
         wind_gust = weather.wind_gust or wind_speed
         max_wind = max(wind_speed, wind_gust)
@@ -69,19 +65,19 @@ class ScenarioRulesEngine:
         elif max_wind >= config.alarm_wind_speed_max:
             active_scenarios.add(ScenarioType.HIGH_WIND)
 
-        # 4. Rain Evaluation
+        # 3. Rain Evaluation
         rain_rate = weather.rain_rate or 0.0
         if rain_rate > 0.1:
             active_scenarios.add(ScenarioType.RAINY)
 
-        # 5. Temperature Evaluation
+        # 4. Temperature Evaluation
         temp = weather.temperature or 25.0
         if temp >= 38.0:
             active_scenarios.add(ScenarioType.HIGH_TEMP)
         elif temp <= 10.0:
             active_scenarios.add(ScenarioType.COLD)
 
-        # 6. Solar Irradiance Evaluation (during day)
+        # 5. Solar Irradiance Evaluation (during day)
         solar = weather.solar_radiation or 0.0
         if not is_night:
             if solar >= 700.0 or tracker.pv_cell_voltage >= 36.0:
@@ -89,33 +85,8 @@ class ScenarioRulesEngine:
             elif solar < 180.0 and tracker.pv_cell_voltage < 20.0:
                 active_scenarios.add(ScenarioType.LOW_SOLAR)
 
-        # 7. Battery State Evaluation
-        soc = tracker.battery_soc
-        volt = tracker.battery_voltage
-        current = tracker.battery_current
-
-        if soc < (config.alarm_battery_soc_min - 8.0) or volt < (config.alarm_battery_voltage_min - 0.7):
-            active_scenarios.add(ScenarioType.BATTERY_CRITICAL)
-        elif soc < config.alarm_battery_soc_min or volt < config.alarm_battery_voltage_min:
-            active_scenarios.add(ScenarioType.BATTERY_LOW)
-
-        if current > 0.4:
-            active_scenarios.add(ScenarioType.BATTERY_CHARGING)
-        elif current < -0.4:
-            active_scenarios.add(ScenarioType.BATTERY_DISCHARGING)
-
-        # 8. Tracker Motion & Motor Evaluation
-        if tracker.motor_current > config.alarm_motor_current_max:
-            active_scenarios.add(ScenarioType.MOTOR_OVERCURRENT)
-
-        if tracker.is_moving:
-            active_scenarios.add(ScenarioType.TRACKER_MOVING)
-        else:
-            if tracker.tracking_error <= 0.6:
-                active_scenarios.add(ScenarioType.TARGET_REACHED)
-
-        # 9. Fallback Baseline
-        if not active_scenarios or (len(active_scenarios) == 1 and ScenarioType.TARGET_REACHED in active_scenarios):
+        # 6. Fallback Baseline
+        if not active_scenarios:
             if not is_night:
                 active_scenarios.add(ScenarioType.NORMAL_SUNNY)
 

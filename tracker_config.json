@@ -1,9 +1,9 @@
 {
     "min_angle": 0.0,
     "max_angle": 60.0,
-    "threshold_current": 5.0,
-    "latitude": 13.0827,
-    "longitude": 80.2707,
+    "threshold_current": 4.5,
+    "latitude": 11.9416,
+    "longitude": 79.8083,
     "ethernet_ip": "192.168.1.120",
     "ethernet_port": 5020,
     "smtp_server": "smtp.gmail.com",
@@ -29,33 +29,33 @@
             "thresholds": [
                 {
                     "level": 1,
-                    "label": "\ud83d\udfe1 Level 1: Moderate / Warning",
+                    "label": "Level 1: Moderate Wind",
+                    "threshold": 35.0,
                     "tx_cmd": "SETANG-65",
-                    "environment": "HIGH_WIND",
-                    "threshold": 10.0
+                    "environment": "HIGH_WIND"
                 },
                 {
                     "level": 2,
-                    "label": "\ud83d\udfe0 Level 2: High / Severe Risk",
+                    "label": "Level 2: High Wind",
+                    "threshold": 55.0,
                     "tx_cmd": "SETANG-80",
-                    "environment": "EXTREME_WIND",
-                    "threshold": 20.0
+                    "environment": "EXTREME_WIND"
                 },
                 {
                     "level": 3,
-                    "label": "\ud83d\udd34 Level 3: Extreme / Storm Force",
+                    "label": "Level 3: Gale / Storm Force",
+                    "threshold": 75.0,
                     "tx_cmd": "SETANG-95",
-                    "environment": "CYCLONE",
-                    "threshold": 30.0
+                    "environment": "CYCLONE"
                 }
             ],
-            "threshold": 10.0,
+            "threshold": 35.0,
             "tx_cmd": "SETANG-65",
             "environment": "HIGH_WIND"
         },
         "RAIN": {
             "name": "RAIN",
-            "param_label": "Rain Rate (mm/h) & Daily Accum (mm)",
+            "param_label": "Precipitation & Accumulation",
             "operator": ">",
             "enabled": true,
             "priority": 3,

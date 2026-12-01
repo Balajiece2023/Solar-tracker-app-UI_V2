@@ -170,7 +170,7 @@ class CommunicationPage(QWidget):
         self.btn_stow.clicked.connect(lambda: signals.tracker_command_sent.emit("stow", 0.0))
         hw_actions_grid.addWidget(self.btn_stow, 1, 0)
 
-        self.btn_loop = QPushButton("🔄 Slew Loop (LP-1,TR-0)")
+        self.btn_loop = QPushButton("🔄 Loop Test (LP-1,TR-0)")
         self.btn_loop.setStyleSheet(action_btn_style)
         self.btn_loop.setToolTip("Transmit LP-1,TR-0 to enter continuous diagnostic movement loop")
         self.btn_loop.clicked.connect(lambda: signals.tracker_command_sent.emit("loop", 0.0))

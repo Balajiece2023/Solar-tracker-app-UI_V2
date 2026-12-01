@@ -61,15 +61,6 @@ class ScenarioSimulatorDialog(QDialog):
             ("⚡ High Solar Radiance", ScenarioType.HIGH_SOLAR, "#10B981"),
             ("☁️ Overcast Low Solar", ScenarioType.LOW_SOLAR, "#64748B"),
             ("🌙 Celestial Night Sky", ScenarioType.NIGHT, "#1E1B4B"),
-            ("🔋 Battery Fast Charging", ScenarioType.BATTERY_CHARGING, "#10B981"),
-            ("🔄 Battery Discharging", ScenarioType.BATTERY_DISCHARGING, "#0284C7"),
-            ("⚠️ Battery Low Warning", ScenarioType.BATTERY_LOW, "#D97706"),
-            ("🚨 Battery Critical Depletion", ScenarioType.BATTERY_CRITICAL, "#DC2626"),
-            ("⚙️ Motor Overcurrent Fault", ScenarioType.MOTOR_OVERCURRENT, "#B91C1C"),
-            ("▶️ Tracker Slewing Motion", ScenarioType.TRACKER_MOVING, "#06B6D4"),
-            ("🎯 Target Angle Locked", ScenarioType.TARGET_REACHED, "#10B981"),
-            ("🔌 Network Comm Failure", ScenarioType.COMM_FAILURE, "#7F1D1D"),
-            ("📡 Sensor Offline Error", ScenarioType.SENSOR_UNAVAILABLE, "#64748B"),
         ]
 
         row, col = 0, 0

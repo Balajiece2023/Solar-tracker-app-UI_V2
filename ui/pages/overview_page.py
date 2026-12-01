@@ -39,7 +39,6 @@ from ui.themes.theme_gallery import ThemeGalleryDialog
 from ui.customization.layout_manager import layout_manager
 from ui.customization.dashboard_editor import DashboardEditorDialog
 from ui.dialogs.weather_mode_config_dialog import WeatherModeConfigDialog
-from ui.dialogs.scenario_simulator_dialog import ScenarioSimulatorDialog
 from models.tracker_model import TrackerData
 from models.weather_model import WeatherData
 from core.signals import signals
@@ -146,12 +145,16 @@ class OverviewPage(QWidget):
             self.narrative_bar.setStyleSheet(self._get_glass_style(0.55, 10))
         if hasattr(self, "hero_card"):
             self.hero_card.setStyleSheet(self._get_glass_style(0.45, 16))
-        if hasattr(self, "battery_arc_section"):
-            self.battery_arc_section.setStyleSheet(self._get_glass_style(0.50, 16))
+        if hasattr(self, "battery_section"):
+            self.battery_section.setStyleSheet(self._get_glass_style(0.50, 16))
         if hasattr(self, "motor_section"):
             self.motor_section.setStyleSheet(self._get_glass_style(0.50, 16))
         if hasattr(self, "motor_summary"):
-            self.motor_summary.setStyleSheet(self._get_glass_style(0.40, 12) + " padding: 14px;")
+            self.motor_summary.setObjectName("motorSummary")
+            self.motor_summary.setStyleSheet(
+                f"QFrame#motorSummary {{ {self._get_glass_style(0.40, 12)} }} "
+                f"QFrame#motorSummary QLabel {{ background: transparent; border: none; padding: 0px; }}"
+            )
         if hasattr(self, "kpi_grid_section"):
             self.kpi_grid_section.setStyleSheet(self._get_glass_style(0.50, 16))
         if hasattr(self, "weather_section"):
@@ -169,6 +172,11 @@ class OverviewPage(QWidget):
         is_light = not theme.is_dark and getattr(sc_state.primary_scenario, "name", "") not in ("NIGHT", "CYCLONE")
         hdr_col = "#0F172A" if is_light else "#F8FAFC"
         sub_col = "#475569" if is_light else "#94A3B8"
+
+        if hasattr(self, "mot_curr_pill"):
+            for p_widget in (self.mot_curr_pill, self.mot_volt_pill, self.mot_load_pill, self.mot_state_pill):
+                if hasattr(p_widget, "lbl"):
+                    p_widget.lbl.setStyleSheet(f"font-size: 12px; font-weight: 700; color: {sub_col}; background: transparent; border: none;")
 
         for h in [getattr(self, "battery_hdr", None), getattr(self, "motor_hdr", None),
                   getattr(self, "kpi_hdr", None), getattr(self, "weather_hdr", None),
@@ -209,7 +217,7 @@ class OverviewPage(QWidget):
         sep2 = QLabel("•")
         sep2.setStyleSheet("color: rgba(255, 255, 255, 0.3); font-weight: bold;")
 
-        self.scenario_subtext = QLabel("Environmental conditions nominal • Slew drive aligned")
+        self.scenario_subtext = QLabel("Environmental conditions nominal • Motor schematic aligned")
         self.scenario_subtext.setStyleSheet("font-size: 11px; color: #94A3B8;")
         self.scenario_subtext.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.scenario_subtext.setMinimumWidth(0)
@@ -245,38 +253,16 @@ class OverviewPage(QWidget):
             wm_btn.clicked.connect(lambda _, code=m_code: WeatherModeConfigDialog(code, self).exec())
             hl.addWidget(wm_btn)
 
-        # Quick Compact Simulator Launcher Icon on right of ticker
-        self.btn_simulator = QPushButton("🧪 Simulator")
-        self.btn_simulator.setFixedHeight(26)
-        self.btn_simulator.setToolTip("Test All 21 Scenarios (Demo Simulator)")
-        self.btn_simulator.setStyleSheet("""
-            QPushButton {
-                background-color: rgba(6, 182, 212, 0.20);
-                color: #00F0FF;
-                border: 1px solid rgba(6, 182, 212, 0.40);
-                border-radius: 6px;
-                font-size: 11px;
-                font-weight: 700;
-                padding: 0 10px;
-            }
-            QPushButton:hover {
-                background-color: #06B6D4;
-                color: #FFFFFF;
-            }
-        """)
-        self.btn_simulator.clicked.connect(self._open_simulator)
-        hl.addWidget(self.btn_simulator)
-
         return card
 
     def _init_dashboard_modules(self):
-        # 1. Primary Hero Telemetry Tiles (6 tiles as specified in layout)
-        self.kpi_angle = AutomotiveKpiTile("Current Angle", "☀️", "+18.4°", "Tgt +18.0° • Delta 0.4°", "#06B6D4")
-        self.kpi_power = AutomotiveKpiTile("Array Yield", "⚡", "842 W", "34.2 A • Daily 2.8kWh", "#F59E0B")
-        self.kpi_target = AutomotiveKpiTile("Target Zenith", "🎯", "+18.0°", "Optimal Solar Tracking", "#38BDF8")
-        self.kpi_soc = AutomotiveKpiTile("Battery SOC", "🔋", "84%", "48.2 V • 12A Charging", "#10B981")
-        self.kpi_motor = AutomotiveKpiTile("Motor Draw", "⚙️", "1.85 A", "24.0 V • Slew Drive", "#F59E0B")
-        self.kpi_wind = AutomotiveKpiTile("Wind Velocity", "💨", "12.4 km/h", "Gust 16 km/h • Safe", "#38BDF8")
+        # 1. Primary Hero Telemetry Tiles (6 tiles synced from DATA frames)
+        self.kpi_angle = AutomotiveKpiTile("Current Angle", "☀️", "--°", "Awaiting DATA frame", "#06B6D4")
+        self.kpi_power = AutomotiveKpiTile("Array Yield", "⚡", "-- W", "Awaiting DATA frame", "#F59E0B")
+        self.kpi_target = AutomotiveKpiTile("Target Zenith", "🎯", "--°", "Solar Zenith Alignment", "#38BDF8")
+        self.kpi_soc = AutomotiveKpiTile("Battery SOC", "🔋", "--%", "Awaiting DATA frame", "#10B981")
+        self.kpi_motor = AutomotiveKpiTile("Motor Draw", "⚙️", "-- A", "Drive Motor Schematic", "#F59E0B")
+        self.kpi_wind = AutomotiveKpiTile("Wind Velocity", "💨", "-- km/h", "Weather Station Sync", "#38BDF8")
 
         # 2. Hero Split Card: Solar Tracker Canvas (Left) + 6 Telemetry Tiles (Right)
         self.hero_tracker = RealSolarPanelTracker()
@@ -308,7 +294,8 @@ class OverviewPage(QWidget):
         telemetry_layout.setSpacing(8)
 
         grid_hdr = QLabel("TELEMETRY SPREAD • SENSOR & CONTROL TILES")
-        grid_hdr.setStyleSheet("font-size: 10px; font-weight: 800; color: #94A3B8; letter-spacing: 0.6px;")
+        grid_hdr.setFixedHeight(20)
+        grid_hdr.setStyleSheet("font-size: 10px; font-weight: 800; color: #94A3B8; letter-spacing: 0.6px; background: transparent; border: none;")
         telemetry_layout.addWidget(grid_hdr)
 
         tiles_grid = QGridLayout()
@@ -319,7 +306,7 @@ class OverviewPage(QWidget):
         tiles_grid.addWidget(self.kpi_soc, 1, 1)
         tiles_grid.addWidget(self.kpi_motor, 2, 0)
         tiles_grid.addWidget(self.kpi_wind, 2, 1)
-        telemetry_layout.addLayout(tiles_grid)
+        telemetry_layout.addLayout(tiles_grid, 1)
 
         hero_layout.addWidget(self.hero_telemetry_container, 42)
         self._modules["hero_tracker"] = self.hero_card
@@ -356,44 +343,30 @@ class OverviewPage(QWidget):
         vl.setContentsMargins(18, 14, 18, 14)
         vl.setSpacing(12)
 
-        self.battery_hdr = QLabel("ENERGY INTELLIGENCE • AUTOMOTIVE GAUGES & LIQUID STORAGE")
+        self.battery_hdr = QLabel("ENERGY INTELLIGENCE • BATTERY SCHEMATIC & PV VOLTAGE")
         self.battery_hdr.setStyleSheet("font-size: 11px; font-weight: 800; color: #94A3B8; letter-spacing: 0.6px;")
         vl.addWidget(self.battery_hdr)
 
         row = QHBoxLayout()
         row.setSpacing(14)
 
-        # Automotive Arc Gauge 1: Battery SOC
-        self.arc_battery = AutomotiveArcGauge(
-            title="BATTERY",
-            min_val=0.0,
-            max_val=100.0,
-            initial_val=84.0,
-            unit="%",
-            arc_color_start="#10B981",
-            arc_color_end="#06B6D4",
-            sub_title="est of 100%",
-            sub_metrics=[("38 Ah", "Charging"), ("48.2 V", "Nominal"), ("2854 Wh", "Daily Harvest")],
-        )
-        row.addWidget(self.arc_battery, 2)
+        # Unified Battery Schematic (Single Battery Representation, Synced 1:1 with DATA frame)
+        self.animated_battery = AnimatedBattery()
+        row.addWidget(self.animated_battery, 1)
 
-        # Automotive Arc Gauge 2: PV System Voltage
+        # Automotive Arc Gauge: PV System Voltage
         self.arc_voltage = AutomotiveArcGauge(
             title="PV VOLTAGE",
             min_val=0.0,
             max_val=60.0,
-            initial_val=24.6,
+            initial_val=0.0,
             unit="v",
             arc_color_start="#84CC16",
             arc_color_end="#10B981",
-            sub_title="34.2A Output",
-            sub_metrics=[("842 W", "Power Yield"), ("34.2 A", "Current Draw"), ("50.0 Hz", "Grid Sync")],
+            sub_title="Awaiting DATA frame",
+            sub_metrics=[("-- W", "Solar Yield"), ("-- A", "Cell Current"), ("-- A", "Motor Draw")],
         )
-        row.addWidget(self.arc_voltage, 2)
-
-        # Liquid Glowing Battery Vessel
-        self.animated_battery = AnimatedBattery()
-        row.addWidget(self.animated_battery, 1)
+        row.addWidget(self.arc_voltage, 1)
 
         vl.addLayout(row)
         return card
@@ -406,27 +379,32 @@ class OverviewPage(QWidget):
         vl.setContentsMargins(18, 14, 18, 14)
         vl.setSpacing(12)
 
-        self.motor_hdr = QLabel("SLEW DRIVE ACTUATOR • KINEMATICS & LOAD DYNAMICS")
+        self.motor_hdr = QLabel("DRIVE MOTOR SCHEMATIC • KINEMATICS & ELECTRICAL LOAD")
         self.motor_hdr.setStyleSheet("font-size: 11px; font-weight: 800; color: #94A3B8; letter-spacing: 0.6px;")
         vl.addWidget(self.motor_hdr)
 
         row = QHBoxLayout()
         row.setSpacing(14)
 
-        # Stator/Rotor Animated Motor
+        # Electrical & Mechanical Motor Schematic
         self.animated_motor = AnimatedMotor()
         row.addWidget(self.animated_motor, 1)
 
-        # Kinematic Parameter Summary
+        # Motor Telemetry Summary
         self.motor_summary = QFrame()
-        self.motor_summary.setStyleSheet(self._get_glass_style(0.40, 12) + " padding: 14px;")
+        self.motor_summary.setObjectName("motorSummary")
+        self.motor_summary.setStyleSheet(
+            f"QFrame#motorSummary {{ {self._get_glass_style(0.40, 12)} }} "
+            f"QFrame#motorSummary QLabel {{ background: transparent; border: none; padding: 0px; }}"
+        )
         sl = QVBoxLayout(self.motor_summary)
-        sl.setSpacing(8)
+        sl.setContentsMargins(16, 14, 16, 14)
+        sl.setSpacing(10)
 
-        self.mot_curr_pill = self._create_metric_pill("Motor Actuator Current", "1.85 A", "#06B6D4")
-        self.mot_volt_pill = self._create_metric_pill("Motor Operating Voltage", "24.0 V", "#10B981")
-        self.mot_load_pill = self._create_metric_pill("Mechanical Torque Load", "44.4 W", "#F59E0B")
-        self.mot_state_pill = self._create_metric_pill("Operating State", "IDLE (HOLDING)", "#10B981")
+        self.mot_curr_pill = self._create_metric_pill("Drive Motor Current", "-- A", "#06B6D4")
+        self.mot_volt_pill = self._create_metric_pill("Motor Terminal Voltage", "-- V", "#10B981")
+        self.mot_load_pill = self._create_metric_pill("Electrical Drive Power", "-- W", "#F59E0B")
+        self.mot_state_pill = self._create_metric_pill("Operating State", "AWAITING DATA", "#10B981")
 
         sl.addWidget(self.mot_curr_pill)
         sl.addWidget(self.mot_volt_pill)
@@ -528,13 +506,14 @@ class OverviewPage(QWidget):
 
     def _create_metric_pill(self, label: str, val: str, col: str) -> QFrame:
         f = QFrame()
-        f.setStyleSheet("background-color: transparent;")
+        f.setStyleSheet("background-color: transparent; border: none;")
         hl = QHBoxLayout(f)
-        hl.setContentsMargins(0, 0, 0, 0)
+        hl.setContentsMargins(0, 2, 0, 2)
         lbl = QLabel(label)
-        lbl.setStyleSheet("font-size: 11px; font-weight: 700; color: #94A3B8;")
+        lbl.setStyleSheet("font-size: 12px; font-weight: 700; color: #94A3B8; background: transparent; border: none;")
         v = QLabel(val)
-        v.setStyleSheet(f"font-size: 13px; font-weight: 800; color: {col};")
+        v.setStyleSheet(f"font-size: 14px; font-weight: 800; color: {col}; background: transparent; border: none;")
+        f.lbl = lbl
         f.v = v
         hl.addWidget(lbl)
         hl.addStretch()
@@ -615,13 +594,10 @@ class OverviewPage(QWidget):
     def _on_scenario_changed(self, state: ScenarioCompositeState):
         sc_col = state.atmosphere.accent_glow
 
-        self.scenario_badge.setText(f"● SCENARIO: {state.primary_scenario.value.replace('_', ' ')}")
+        self.scenario_badge.setText(f"● ENVIRONMENT: {state.primary_scenario.value.replace('_', ' ')}")
         self.scenario_badge.setStyleSheet(f"font-size: 11px; font-weight: 800; color: {sc_col}; letter-spacing: 0.6px;")
         self.scenario_headline.setText(state.headline)
         self.scenario_subtext.setText(state.subtext)
-
-        if state.is_demo_mode:
-            self.scenario_badge.setText(f"🧪 DEMO MODE: {state.primary_scenario.value.replace('_', ' ')}")
 
         self._apply_theme_glassmorphism()
 
@@ -637,19 +613,7 @@ class OverviewPage(QWidget):
             motor_voltage=data.motor_voltage,
         )
 
-        # 2. Update Automotive Arc Gauges
-        # Battery SOC Arc Gauge
-        self.arc_battery.set_value(
-            val=data.battery_soc,
-            sub_title=f"est of 100% ({data.battery_voltage:.1f}V)",
-            sub_metrics=[
-                (f"{data.battery_current:+.1f} A", "Charge Flow"),
-                (f"{data.battery_voltage:.1f} V", "Terminal OCV"),
-                (f"{data.daily_energy_wh:.0f} Wh", "Daily Harvest"),
-            ],
-        )
-
-        # PV Voltage Arc Gauge
+        # 2. Update PV Voltage Arc Gauge
         self.arc_voltage.set_value(
             val=data.pv_cell_voltage,
             sub_title=f"{data.pv_cell_current:.1f}A Output",
@@ -660,12 +624,13 @@ class OverviewPage(QWidget):
             ],
         )
 
-        # 3. Update Liquid Battery & Motor Kinematics
+        # 3. Update Unified Battery Schematic (strictly synced to DATA frame fields) & Motor Schematic
         self.animated_battery.set_battery_data(
             voltage=data.battery_voltage,
             current=data.battery_current,
             soc=data.battery_soc,
             design_cap=data.design_capacity,
+            remaining_cap=data.remaining_capacity_ah,
         )
         self.animated_motor.set_motor_data(
             current=data.motor_current,
@@ -681,7 +646,7 @@ class OverviewPage(QWidget):
         # 4. Update Automotive KPI Tiles
         self.kpi_angle.set_data(f"{data.current_angle:+.1f}°", f"Tgt {data.target_angle:+.1f}° • Err {data.tracking_error:.2f}°")
         self.kpi_target.set_data(f"{data.target_angle:+.1f}°", "Solar Zenith Alignment")
-        self.kpi_soc.set_data(f"{data.battery_soc:.0f}%", f"{data.battery_voltage:.1f}V • {data.battery_current:+.1f}A")
+        self.kpi_soc.set_data(f"{data.battery_soc:.0f}%", f"{data.battery_voltage:.2f}V • {data.battery_current:+.2f}A")
         self.kpi_power.set_data(f"{data.pv_power:.0f} W", f"{data.pv_voltage:.1f}V • {data.pv_current:.1f}A")
         self.kpi_motor.set_data(f"{data.motor_current:.2f} A", f"{data.motor_state.replace('_', ' ')}")
 
@@ -698,7 +663,7 @@ class OverviewPage(QWidget):
         if abs(data.tracking_error) <= 0.6 and "IDLE" in data.motor_state:
             self.status_bar_section.set_indicator("tracker", "☀️ TRACKER: ALIGNED", "#10B981")
         elif "MOVING" in data.motor_state:
-            self.status_bar_section.set_indicator("tracker", f"☀️ SLEW: {data.motor_state}", "#06B6D4")
+            self.status_bar_section.set_indicator("tracker", f"☀️ MOTOR: {data.motor_state}", "#06B6D4")
         else:
             self.status_bar_section.set_indicator("tracker", f"☀️ TRACKING ({data.tracking_error:.1f}°)", "#F59E0B")
 
@@ -725,10 +690,6 @@ class OverviewPage(QWidget):
             self.status_bar_section.set_indicator("wind", f"💨 WIND: {data.wind_speed:.1f} km/h SAFE", "#06B6D4")
         else:
             self.status_bar_section.set_indicator("wind", f"💨 WIND: {data.wind_speed:.1f} km/h STOW ACTIVE", "#EF4444")
-
-    def _open_simulator(self):
-        dialog = ScenarioSimulatorDialog(self)
-        dialog.exec()
 
     def _open_themes(self):
         dialog = ThemeGalleryDialog(self)

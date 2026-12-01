@@ -68,16 +68,17 @@ class TestSolarTracker(unittest.TestCase):
         self.assertIn("current_angle", df.columns)
 
     def test_alarm_service_evaluation(self):
-        # Trigger Low Battery Alarm
+        from app.config import config
+        # Trigger Low Battery Alarm (below configured min voltage and SOC)
         crit_data = TrackerData(
             current_angle=0.0,
             target_angle=0.0,
-            battery_voltage=10.8,  # Below threshold 11.5V
+            battery_voltage=round(config.alarm_battery_voltage_min - 0.7, 2),
             battery_current=-2.0,
             pv_cell_voltage=0.0,
             motor_current=0.05,
             design_capacity=100.0,
-            battery_soc=15.0,      # Below threshold 20%
+            battery_soc=max(1.0, config.alarm_battery_soc_min - 5.0),
         )
         alarm_service.check_tracker_alarms(crit_data)
         self.assertIn("ALM_BAT_VOLT_LOW", alarm_service.active_alarms)

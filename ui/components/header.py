@@ -81,7 +81,7 @@ class Header(QFrame):
         self.weather_pill = StatusPill("WEATHER", "LIVE")
         layout.addWidget(self.weather_pill)
 
-        # Studio Dock Segment: Themes | Customize | Simulator
+        # Studio Dock Segment: Themes | Customize
         dock_style = """
             QPushButton {
                 background-color: #F8FAFC;
@@ -114,14 +114,6 @@ class Header(QFrame):
         self.custom_btn.setToolTip("Customize Dashboard Layout")
         self.custom_btn.clicked.connect(self._open_customizer)
         layout.addWidget(self.custom_btn)
-
-        # Scenario Simulator Button
-        self.sim_btn = QPushButton("🧪 Simulator")
-        self.sim_btn.setFixedHeight(34)
-        self.sim_btn.setStyleSheet(dock_style)
-        self.sim_btn.setToolTip("Scenario Engine Testing Simulator")
-        self.sim_btn.clicked.connect(self._open_simulator)
-        layout.addWidget(self.sim_btn)
 
         # Notifications Bell
         self.alarm_btn = QPushButton("🔔")
@@ -242,11 +234,6 @@ class Header(QFrame):
     def _open_customizer(self):
         from ui.customization.dashboard_editor import DashboardEditorDialog
         dialog = DashboardEditorDialog(self)
-        dialog.exec()
-
-    def _open_simulator(self):
-        from ui.dialogs.scenario_simulator_dialog import ScenarioSimulatorDialog
-        dialog = ScenarioSimulatorDialog(self)
         dialog.exec()
 
     def _handle_profile_click(self):

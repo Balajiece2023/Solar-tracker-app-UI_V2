@@ -108,13 +108,13 @@ class TrackerPage(QWidget):
         main_row = QHBoxLayout()
         main_row.setSpacing(16)
 
-        # Left Card: Hero Solar Tracker Actuator & Kinematics Canvas
+        # Left Card: Hero Solar Tracker & Motor Canvas
         self.viz_card = self._create_visualizer_card()
-        main_row.addWidget(self.viz_card, 58)
+        main_row.addWidget(self.viz_card, 53)
 
-        # Right Card: Actuator Command & Jogging Deck
+        # Right Card: Position & Mode Control Deck
         self.ctrl_card = self._create_control_deck()
-        main_row.addWidget(self.ctrl_card, 42)
+        main_row.addWidget(self.ctrl_card, 47)
 
         self.content_layout.addLayout(main_row)
 
@@ -162,22 +162,22 @@ class TrackerPage(QWidget):
         if hasattr(self, "diag_grid"):
             self.diag_grid.setStyleSheet(f"QFrame#diagCardFrame {{ {self._get_glass_style(0.50, 14)} }}")
         if hasattr(self, "footer_frame"):
-            self.footer_frame.setStyleSheet(self._get_glass_style(0.40, 8) + " padding: 4px 10px;")
+            self.footer_frame.setStyleSheet(
+                f"QFrame#footerFrame {{ {self._get_glass_style(0.45, 10)} }} "
+                f"QFrame#footerFrame QLabel {{ background: transparent; border: none; }}"
+            )
         if hasattr(self, "setpoint_box"):
-            self.setpoint_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 10px;")
-        if hasattr(self, "jog_box"):
-            self.jog_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 10px;")
-        if hasattr(self, "preset_box"):
-            self.preset_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 10px;")
+            self.setpoint_box.setStyleSheet(f"QFrame#setpointBox {{ {self._get_glass_style(0.40, 10)} padding: 8px; }} QFrame#setpointBox QLabel {{ background: transparent; border: none; }}")
         if hasattr(self, "gen_mode_box"):
-            self.gen_mode_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 8px;")
+            self.gen_mode_box.setStyleSheet(f"QFrame#genModeBox {{ {self._get_glass_style(0.40, 10)} padding: 8px; }} QFrame#genModeBox QLabel {{ background: transparent; border: none; }}")
         if hasattr(self, "pos_mode_box"):
-            self.pos_mode_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 8px;")
+            self.pos_mode_box.setStyleSheet(f"QFrame#posModeBox {{ {self._get_glass_style(0.40, 10)} padding: 8px; }} QFrame#posModeBox QLabel {{ background: transparent; border: none; }}")
         if hasattr(self, "row_box"):
-            self.row_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 8px;")
+            self.row_box.setStyleSheet(f"QFrame#rowBox {{ {self._get_glass_style(0.40, 10)} padding: 8px; }}")
 
         hdr_col = "#0F172A" if is_light else "#F8FAFC"
         sub_col = "#475569" if is_light else "#94A3B8"
+        sep_col = "rgba(15, 23, 42, 0.14)" if is_light else "rgba(255, 255, 255, 0.14)"
 
         if hasattr(self, "h_title"):
             self.h_title.setStyleSheet(f"font-size: 13px; font-weight: 800; color: {hdr_col}; letter-spacing: 0.5px;")
@@ -194,38 +194,19 @@ class TrackerPage(QWidget):
 
         if hasattr(self, "sp_lbl"):
             self.sp_lbl.setStyleSheet(f"font-size: 11px; font-weight: 700; color: {hdr_col};")
-        if hasattr(self, "jog_lbl"):
-            self.jog_lbl.setStyleSheet(f"font-size: 11px; font-weight: 700; color: {hdr_col};")
-        if hasattr(self, "pb_lbl"):
-            self.pb_lbl.setStyleSheet(f"font-size: 11px; font-weight: 700; color: {hdr_col};")
+        if hasattr(self, "gmb_lbl"):
+            self.gmb_lbl.setStyleSheet(f"font-size: 10px; font-weight: 700; color: {sub_col};")
+        if hasattr(self, "pm_lbl"):
+            self.pm_lbl.setStyleSheet(f"font-size: 10px; font-weight: 700; color: {sub_col};")
+        if hasattr(self, "target_value_display"):
+            self.target_value_display.setStyleSheet("font-size: 13px; font-weight: 800; color: #0284C7;" if is_light else "font-size: 13px; font-weight: 800; color: #00F0FF;")
 
-        # Inputs and buttons
+        # Inputs
         if hasattr(self, "target_spin"):
             spin_bg = "rgba(255, 255, 255, 0.85)" if is_light else "#0F172A"
             spin_border = "#CBD5E1" if is_light else "rgba(255, 255, 255, 0.20)"
             spin_color = "#0F172A" if is_light else "#FFFFFF"
             self.target_spin.setStyleSheet(f"QDoubleSpinBox {{ background-color: {spin_bg}; border: 1px solid {spin_border}; border-radius: 6px; color: {spin_color}; font-size: 12px; font-weight: 700; padding: 5px 8px; }}")
-
-        jog_btn_bg = "rgba(255, 255, 255, 0.85)" if is_light else "#1E293B"
-        jog_btn_border = "#CBD5E1" if is_light else "rgba(255, 255, 255, 0.15)"
-        jog_btn_color = "#0F172A" if is_light else "#F1F5F9"
-        jog_style = f"QPushButton {{ background-color: {jog_btn_bg}; border: 1px solid {jog_btn_border}; border-radius: 6px; color: {jog_btn_color}; font-weight: 700; font-size: 10px; padding: 6px 4px; }} QPushButton:hover {{ background-color: rgba(6, 182, 212, 0.25); border-color: #06B6D4; color: #0284C7; }}"
-
-        for jb in [getattr(self, "jog_fast_east", None), getattr(self, "jog_east", None),
-                   getattr(self, "jog_center", None), getattr(self, "jog_west", None),
-                   getattr(self, "jog_fast_west", None)]:
-            if jb:
-                jb.setStyleSheet(jog_style)
-
-        preset_btn_bg = "rgba(255, 255, 255, 0.85)" if is_light else "rgba(30, 41, 59, 0.65)"
-        preset_btn_border = "#CBD5E1" if is_light else "rgba(255, 255, 255, 0.12)"
-        preset_btn_col = "#334155" if is_light else "#CBD5E1"
-        preset_style = f"QPushButton {{ background-color: {preset_btn_bg}; border: 1px solid {preset_btn_border}; border-radius: 6px; color: {preset_btn_col}; font-weight: 700; font-size: 10px; padding: 6px 8px; }} QPushButton:hover {{ background-color: rgba(6, 182, 212, 0.20); border-color: #06B6D4; color: #0284C7; }}"
-
-        for pb in [getattr(self, "btn_dawn", None), getattr(self, "btn_zenith", None),
-                   getattr(self, "btn_dusk", None), getattr(self, "btn_clean", None)]:
-            if pb:
-                pb.setStyleSheet(preset_style)
 
         if hasattr(self, "rows"):
             row_bg = "rgba(255, 255, 255, 0.70)" if is_light else "rgba(15, 23, 42, 0.45)"
@@ -233,18 +214,21 @@ class TrackerPage(QWidget):
             for rf in self.rows:
                 rf.setStyleSheet(f"background-color: {row_bg}; border: 1px solid {row_border}; border-radius: 6px; padding: 4px 8px;")
                 if hasattr(rf, "t"):
-                    rf.t.setStyleSheet(f"font-size: 11px; color: {sub_col}; font-weight: 600;")
+                    rf.t.setStyleSheet(f"font-size: 11px; color: {sub_col}; font-weight: 600; background: transparent; border: none;")
                 if hasattr(rf, "v"):
-                    rf.v.setStyleSheet(f"font-size: 11px; color: {hdr_col}; font-weight: 700;")
+                    rf.v.setStyleSheet(f"font-size: 11px; color: {hdr_col}; font-weight: 700; background: transparent; border: none;")
+
+        for fl_cap in getattr(self, "_foot_captions", []):
+            fl_cap.setStyleSheet(f"font-size: 9px; font-weight: 800; color: {sub_col}; letter-spacing: 0.7px; background: transparent; border: none;")
+        for fsep in getattr(self, "_foot_seps", []):
+            fsep.setStyleSheet(f"background-color: {sep_col}; border: none; max-width: 1px;")
 
         if hasattr(self, "foot_angle"):
-            self.foot_angle.setStyleSheet("font-size: 11px; font-weight: 700; color: #0284C7;" if is_light else "font-size: 11px; font-weight: 700; color: #00F0FF;")
+            self.foot_angle.setStyleSheet("font-size: 16px; font-weight: 800; color: #0284C7; background: transparent; border: none;" if is_light else "font-size: 16px; font-weight: 800; color: #00F0FF; background: transparent; border: none;")
         if hasattr(self, "foot_tgt"):
-            self.foot_tgt.setStyleSheet(f"font-size: 11px; font-weight: 600; color: {sub_col};")
+            self.foot_tgt.setStyleSheet(f"font-size: 16px; font-weight: 800; color: {hdr_col}; background: transparent; border: none;")
         if hasattr(self, "foot_err"):
-            self.foot_err.setStyleSheet("font-size: 11px; font-weight: 700; color: #059669;" if is_light else "font-size: 11px; font-weight: 700; color: #10B981;")
-        if hasattr(self, "foot_motor"):
-            self.foot_motor.setStyleSheet(f"font-size: 11px; font-weight: 700; color: {hdr_col};")
+            self.foot_err.setStyleSheet("font-size: 16px; font-weight: 800; color: #059669; background: transparent; border: none;" if is_light else "font-size: 16px; font-weight: 800; color: #10B981; background: transparent; border: none;")
 
     def _on_scenario_changed(self, state: ScenarioCompositeState):
         sc_col = state.atmosphere.accent_glow
@@ -267,34 +251,45 @@ class TrackerPage(QWidget):
                 border-radius: 12px;
             }
         """)
-        hl = QHBoxLayout(bar)
-        hl.setContentsMargins(16, 10, 16, 10)
-        hl.setSpacing(14)
+        main_vl = QVBoxLayout(bar)
+        main_vl.setContentsMargins(14, 10, 14, 10)
+        main_vl.setSpacing(8)
+
+        # Row 1: Title & Operational Status Badges
+        row1 = QHBoxLayout()
+        row1.setSpacing(10)
 
         icon_lbl = QLabel("☀️")
         icon_lbl.setFont(QFont("Segoe UI Emoji", 15))
-        hl.addWidget(icon_lbl)
+        icon_lbl.setStyleSheet("background: transparent; border: none;")
+        row1.addWidget(icon_lbl)
 
         title_box = QVBoxLayout()
-        title_box.setSpacing(2)
-        self.h_title = QLabel("SOLAR TRACKER INTELLIGENCE & ACTUATOR CONTROL")
+        title_box.setSpacing(1)
+        self.h_title = QLabel("SOLAR TRACKER & POSITION CONTROL")
+        self.h_title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.h_title.setMinimumWidth(0)
         self.h_title.setStyleSheet("font-size: 13px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.5px;")
-        self.h_sub = QLabel("Closed-Loop Azimuth / Zenith Tracker • Precision Closed-Loop Industrial Actuator Deck")
+        self.h_sub = QLabel("Closed-Loop Azimuth / Zenith Tracker • Drive Monitoring")
+        self.h_sub.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.h_sub.setMinimumWidth(0)
         self.h_sub.setStyleSheet("font-size: 11px; color: #94A3B8;")
         title_box.addWidget(self.h_title)
         title_box.addWidget(self.h_sub)
-        hl.addLayout(title_box)
+        row1.addLayout(title_box, 1)
 
-        hl.addStretch()
-
-        # Operational status badges
         self.mode_badge = QLabel("● MODE: AUTO TRACKING")
         self.mode_badge.setStyleSheet("font-size: 11px; font-weight: 800; color: #00F0FF; letter-spacing: 0.5px; background: rgba(0, 240, 255, 0.10); border: 1px solid rgba(0, 240, 255, 0.30); border-radius: 6px; padding: 4px 10px;")
-        hl.addWidget(self.mode_badge)
+        row1.addWidget(self.mode_badge)
 
         self.interlock_badge = QLabel("● INTERLOCKS: ARMED")
         self.interlock_badge.setStyleSheet("font-size: 11px; font-weight: 800; color: #10B981; letter-spacing: 0.5px; background: rgba(16, 185, 129, 0.10); border: 1px solid rgba(16, 185, 129, 0.30); border-radius: 6px; padding: 4px 10px;")
-        hl.addWidget(self.interlock_badge)
+        row1.addWidget(self.interlock_badge)
+        main_vl.addLayout(row1)
+
+        # Row 2: Weather Modes Strip + Quick Actions (prevents horizontal overflow!)
+        hl = QHBoxLayout()
+        hl.setSpacing(8)
 
         # Weather Modes Quick Access Strip
         self.weather_mode_buttons = []
@@ -310,7 +305,7 @@ class TrackerPage(QWidget):
                     border-radius: 6px;
                     font-weight: 700;
                     font-size: 10px;
-                    padding: 5px 8px;
+                    padding: 5px 10px;
                 }
                 QPushButton:hover {
                     background-color: rgba(2, 132, 199, 0.25);
@@ -321,6 +316,8 @@ class TrackerPage(QWidget):
             wm_btn.clicked.connect(lambda _, code=m_code: WeatherModeConfigDialog(code, self).exec())
             hl.addWidget(wm_btn)
             self.weather_mode_buttons.append(wm_btn)
+
+        hl.addStretch()
 
         # Quick Operating Mode Buttons
         self.auto_btn = QPushButton("⚡ Auto Track")
@@ -361,6 +358,7 @@ class TrackerPage(QWidget):
         self.stow_btn.clicked.connect(lambda: signals.tracker_command_sent.emit("stow", 0.0))
         hl.addWidget(self.stow_btn)
 
+        main_vl.addLayout(hl)
         return bar
 
     def _create_visualizer_card(self) -> QFrame:
@@ -373,59 +371,71 @@ class TrackerPage(QWidget):
 
         # Header Strip
         top_h = QHBoxLayout()
-        self.v_title = QLabel("TRACKER ACTUATOR & KINEMATICS VISUALIZATION")
+        self.v_title = QLabel("TRACKER & MOTOR VISUALIZATION")
         self.v_title.setStyleSheet("font-size: 11px; font-weight: 800; color: #38BDF8; letter-spacing: 0.8px;")
         top_h.addWidget(self.v_title)
 
         top_h.addStretch()
 
-        self.badge_sub = QLabel("MONOCRYSTALLINE WAFER • CAD SLEW DRIVE MOTOR")
+        self.badge_sub = QLabel("DRIVE MOTOR & GEAR SYSTEM")
         self.badge_sub.setStyleSheet("font-size: 10px; font-weight: 700; color: #94A3B8;")
         top_h.addWidget(self.badge_sub)
         vl.addLayout(top_h)
 
         # Canvas: The precision-engineered RealSolarPanelTracker
         self.visualizer = RealSolarPanelTracker(self)
-        self.visualizer.setMinimumHeight(410)
-        vl.addWidget(self.visualizer)
+        self.visualizer.setMinimumHeight(420)
+        vl.addWidget(self.visualizer, 1)
 
-        # Footer Live Telemetry Strip
+        # Clean Compact Footer Strip: Measured | Target | Tracking Error
         self.footer_frame = QFrame()
-        self.footer_frame.setStyleSheet(self._get_glass_style(0.40, 8) + " padding: 4px 10px;")
+        self.footer_frame.setObjectName("footerFrame")
+        self.footer_frame.setFixedHeight(58)
+        self.footer_frame.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         fl = QHBoxLayout(self.footer_frame)
-        fl.setContentsMargins(6, 4, 6, 4)
-        fl.setSpacing(14)
+        fl.setContentsMargins(16, 6, 16, 6)
+        fl.setSpacing(12)
 
-        self.foot_angle = QLabel("Measured: +0.0°")
-        self.foot_angle.setStyleSheet("font-size: 11px; font-weight: 700; color: #00F0FF;")
-        fl.addWidget(self.foot_angle)
+        self._foot_captions = []
+        self._foot_seps = []
 
-        sep1 = QLabel("•")
-        sep1.setStyleSheet("color: rgba(255, 255, 255, 0.25);")
+        def _make_foot_metric(caption_text: str, init_val: str, val_color: str):
+            box = QVBoxLayout()
+            box.setContentsMargins(0, 0, 0, 0)
+            box.setSpacing(2)
+            cap = QLabel(caption_text)
+            cap.setAlignment(Qt.AlignCenter)
+            cap.setStyleSheet("font-size: 9px; font-weight: 800; color: #94A3B8; letter-spacing: 0.7px; background: transparent; border: none;")
+            val_lbl = QLabel(init_val)
+            val_lbl.setAlignment(Qt.AlignCenter)
+            val_lbl.setStyleSheet(f"font-size: 16px; font-weight: 800; color: {val_color}; background: transparent; border: none;")
+            box.addWidget(cap)
+            box.addWidget(val_lbl)
+            self._foot_captions.append(cap)
+            return box, val_lbl
+
+        m_box, self.foot_angle = _make_foot_metric("MEASURED ANGLE", "+0.0°", "#00F0FF")
+        fl.addLayout(m_box, 1)
+
+        sep1 = QFrame()
+        sep1.setFrameShape(QFrame.VLine)
+        sep1.setFixedHeight(32)
         fl.addWidget(sep1)
+        self._foot_seps.append(sep1)
 
-        self.foot_tgt = QLabel("Target: 0.0°")
-        self.foot_tgt.setStyleSheet("font-size: 11px; font-weight: 600; color: #94A3B8;")
-        fl.addWidget(self.foot_tgt)
+        t_box, self.foot_tgt = _make_foot_metric("TARGET ANGLE", "0.0°", "#F8FAFC")
+        fl.addLayout(t_box, 1)
 
-        sep2 = QLabel("•")
-        sep2.setStyleSheet("color: rgba(255, 255, 255, 0.25);")
+        sep2 = QFrame()
+        sep2.setFrameShape(QFrame.VLine)
+        sep2.setFixedHeight(32)
         fl.addWidget(sep2)
+        self._foot_seps.append(sep2)
 
-        self.foot_err = QLabel("Tracking Error: 0.00°")
-        self.foot_err.setStyleSheet("font-size: 11px; font-weight: 700; color: #10B981;")
-        fl.addWidget(self.foot_err)
+        e_box, self.foot_err = _make_foot_metric("TRACKING ERROR", "0.00°", "#10B981")
+        fl.addLayout(e_box, 1)
 
-        sep3 = QLabel("•")
-        sep3.setStyleSheet("color: rgba(255, 255, 255, 0.25);")
-        fl.addWidget(sep3)
-
-        self.foot_motor = QLabel("Motor Draw: 0.05A [IDLE]")
-        self.foot_motor.setStyleSheet("font-size: 11px; font-weight: 700; color: #CBD5E1;")
-        fl.addWidget(self.foot_motor)
-
-        fl.addStretch()
-        vl.addWidget(self.footer_frame)
+        vl.addWidget(self.footer_frame, 0)
 
         return card
 
@@ -439,7 +449,7 @@ class TrackerPage(QWidget):
 
         # Header
         h_box = QHBoxLayout()
-        self.cl_title = QLabel("ACTUATOR COMMAND & POSITIONING CONTROL")
+        self.cl_title = QLabel("POSITIONING & OPERATING MODE CONTROL")
         self.cl_title.setStyleSheet("font-size: 11px; font-weight: 800; color: #F59E0B; letter-spacing: 0.8px;")
         h_box.addWidget(self.cl_title)
         h_box.addStretch()
@@ -461,7 +471,7 @@ class TrackerPage(QWidget):
         ab_text_box = QVBoxLayout()
         ab_text_box.setSpacing(1)
         self.auth_title = QLabel("View-Only Mode")
-        self.auth_sub = QLabel("Actuator & position controls require Admin authorization")
+        self.auth_sub = QLabel("Admin authorization required for position & mode controls")
         ab_text_box.addWidget(self.auth_title)
         ab_text_box.addWidget(self.auth_sub)
         ab_layout.addLayout(ab_text_box, 1)
@@ -489,14 +499,15 @@ class TrackerPage(QWidget):
         # Section 1: General Operating Modes (V1 Protocol: LP-0,1 / LP-1,0)
         # -------------------------------------------------------------
         self.gen_mode_box = QFrame()
-        self.gen_mode_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 8px;")
+        self.gen_mode_box.setObjectName("genModeBox")
+        self.gen_mode_box.setStyleSheet(f"QFrame#genModeBox {{ {self._get_glass_style(0.40, 10)} padding: 8px; }}")
         gmb_layout = QVBoxLayout(self.gen_mode_box)
         gmb_layout.setContentsMargins(6, 4, 6, 4)
         gmb_layout.setSpacing(6)
 
-        gmb_lbl = QLabel("General Modes (Hardware Command):")
-        gmb_lbl.setStyleSheet("font-size: 10px; font-weight: 700; color: #CBD5E1;")
-        gmb_layout.addWidget(gmb_lbl)
+        self.gmb_lbl = QLabel("General Modes (Hardware Command):")
+        self.gmb_lbl.setStyleSheet("font-size: 10px; font-weight: 700; color: #CBD5E1;")
+        gmb_layout.addWidget(self.gmb_lbl)
 
         gm_row = QHBoxLayout()
         gm_row.setSpacing(6)
@@ -548,15 +559,16 @@ class TrackerPage(QWidget):
         # Section 2: Position Modes (EAST, WEST, FLAT with configurable TX)
         # -------------------------------------------------------------
         self.pos_mode_box = QFrame()
-        self.pos_mode_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 8px;")
+        self.pos_mode_box.setObjectName("posModeBox")
+        self.pos_mode_box.setStyleSheet(f"QFrame#posModeBox {{ {self._get_glass_style(0.40, 10)} padding: 8px; }}")
         pmb_layout = QVBoxLayout(self.pos_mode_box)
         pmb_layout.setContentsMargins(6, 4, 6, 4)
         pmb_layout.setSpacing(6)
 
         pm_header = QHBoxLayout()
-        pm_lbl = QLabel("Calibrated Position Modes:")
-        pm_lbl.setStyleSheet("font-size: 10px; font-weight: 700; color: #CBD5E1;")
-        pm_header.addWidget(pm_lbl)
+        self.pm_lbl = QLabel("Calibrated Position Modes:")
+        self.pm_lbl.setStyleSheet("font-size: 10px; font-weight: 700; color: #CBD5E1;")
+        pm_header.addWidget(self.pm_lbl)
         pm_header.addStretch()
 
         self.btn_pos_cfg = QPushButton("⚙️ Edit TX")
@@ -610,7 +622,8 @@ class TrackerPage(QWidget):
         # Section A: Target Angle Setpoint Slider & Spinbox
         # -------------------------------------------------------------
         self.setpoint_box = QFrame()
-        self.setpoint_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 8px;")
+        self.setpoint_box.setObjectName("setpointBox")
+        self.setpoint_box.setStyleSheet(f"QFrame#setpointBox {{ {self._get_glass_style(0.40, 10)} padding: 8px; }}")
         sp_layout = QVBoxLayout(self.setpoint_box)
         sp_layout.setContentsMargins(6, 4, 6, 4)
         sp_layout.setSpacing(6)
@@ -708,147 +721,20 @@ class TrackerPage(QWidget):
         cl.addWidget(self.setpoint_box)
 
         # -------------------------------------------------------------
-        # Section B: Manual Jog Actuator
-        # -------------------------------------------------------------
-        self.jog_box = QFrame()
-        self.jog_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 8px;")
-        jb_layout = QVBoxLayout(self.jog_box)
-        jb_layout.setContentsMargins(6, 4, 6, 4)
-        jb_layout.setSpacing(6)
-
-        self.jog_lbl = QLabel("Manual Jog Actuator:")
-        self.jog_lbl.setStyleSheet("font-size: 11px; font-weight: 700; color: #E2E8F0;")
-        jb_layout.addWidget(self.jog_lbl)
-
-        jog_layout = QHBoxLayout()
-        jog_layout.setSpacing(6)
-
-        jog_btn_style = """
-            QPushButton {
-                background-color: #1E293B;
-                border: 1px solid rgba(255, 255, 255, 0.15);
-                border-radius: 6px;
-                color: #F1F5F9;
-                font-weight: 700;
-                font-size: 10px;
-                padding: 6px 4px;
-            }
-            QPushButton:hover {
-                background-color: rgba(6, 182, 212, 0.25);
-                border-color: #06B6D4;
-                color: #00F0FF;
-            }
-            QPushButton:disabled {
-                background-color: #0F172A;
-                color: #64748B;
-                border-color: #334155;
-            }
-        """
-
-        self.jog_fast_east = QPushButton("◀◀ -5°")
-        self.jog_fast_east.setStyleSheet(jog_btn_style)
-        self.jog_fast_east.clicked.connect(lambda: self._jog_by(-5.0))
-        jog_layout.addWidget(self.jog_fast_east)
-
-        self.jog_east = QPushButton("◀ -1°")
-        self.jog_east.setStyleSheet(jog_btn_style)
-        self.jog_east.clicked.connect(self._on_jog_east)
-        jog_layout.addWidget(self.jog_east)
-
-        self.jog_center = QPushButton("🎯 0°")
-        self.jog_center.setStyleSheet(jog_btn_style)
-        self.jog_center.clicked.connect(lambda: self._set_target_direct(0.0))
-        jog_layout.addWidget(self.jog_center)
-
-        self.jog_west = QPushButton("+1° ▶")
-        self.jog_west.setStyleSheet(jog_btn_style)
-        self.jog_west.clicked.connect(self._on_jog_west)
-        jog_layout.addWidget(self.jog_west)
-
-        self.jog_fast_west = QPushButton("+5° ▶▶")
-        self.jog_fast_west.setStyleSheet(jog_btn_style)
-        self.jog_fast_west.clicked.connect(lambda: self._jog_by(5.0))
-        jog_layout.addWidget(self.jog_fast_west)
-
-        jb_layout.addLayout(jog_layout)
-        cl.addWidget(self.jog_box)
-
-        # -------------------------------------------------------------
-        # Section C: One-Touch Astronomical Angle Presets
-        # -------------------------------------------------------------
-        self.preset_box = QFrame()
-        self.preset_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 8px;")
-        pb_layout = QVBoxLayout(self.preset_box)
-        pb_layout.setContentsMargins(6, 4, 6, 4)
-        pb_layout.setSpacing(6)
-
-        self.pb_lbl = QLabel("Fast Astronomical Presets:")
-        self.pb_lbl.setStyleSheet("font-size: 11px; font-weight: 700; color: #E2E8F0;")
-        pb_layout.addWidget(self.pb_lbl)
-
-        p_grid = QGridLayout()
-        p_grid.setSpacing(6)
-
-        preset_btn_style = """
-            QPushButton {
-                background-color: rgba(30, 41, 59, 0.65);
-                border: 1px solid rgba(255, 255, 255, 0.12);
-                border-radius: 6px;
-                color: #CBD5E1;
-                font-weight: 700;
-                font-size: 10px;
-                padding: 6px 8px;
-            }
-            QPushButton:hover {
-                background-color: rgba(6, 182, 212, 0.20);
-                border-color: #06B6D4;
-                color: #FFFFFF;
-            }
-            QPushButton:disabled {
-                background-color: #0F172A;
-                color: #64748B;
-                border-color: #334155;
-            }
-        """
-
-        self.btn_dawn = QPushButton("🌅 Dawn (-45°)")
-        self.btn_dawn.setStyleSheet(preset_btn_style)
-        self.btn_dawn.clicked.connect(lambda: self._set_target_direct(-45.0))
-        p_grid.addWidget(self.btn_dawn, 0, 0)
-
-        self.btn_zenith = QPushButton("☀️ Zenith (0°)")
-        self.btn_zenith.setStyleSheet(preset_btn_style)
-        self.btn_zenith.clicked.connect(lambda: self._set_target_direct(0.0))
-        p_grid.addWidget(self.btn_zenith, 0, 1)
-
-        self.btn_dusk = QPushButton("🌇 Dusk (+45°)")
-        self.btn_dusk.setStyleSheet(preset_btn_style)
-        self.btn_dusk.clicked.connect(lambda: self._set_target_direct(45.0))
-        p_grid.addWidget(self.btn_dusk, 1, 0)
-
-        self.btn_clean = QPushButton("🧼 Clean (+30°)")
-        self.btn_clean.setStyleSheet(preset_btn_style)
-        self.btn_clean.clicked.connect(lambda: self._set_target_direct(30.0))
-        p_grid.addWidget(self.btn_clean, 1, 1)
-
-        pb_layout.addLayout(p_grid)
-        cl.addWidget(self.preset_box)
-
-        # -------------------------------------------------------------
-        # Section D: Slewing Actuator Telemetry Rows
+        # Section B: Position & Drive Telemetry Rows (Data Frame Synced)
         # -------------------------------------------------------------
         self.row_box = QFrame()
-        self.row_box.setStyleSheet(self._get_glass_style(0.40, 10) + " padding: 6px;")
+        self.row_box.setObjectName("rowBox")
+        self.row_box.setStyleSheet(f"QFrame#rowBox {{ {self._get_glass_style(0.40, 10)} padding: 6px; }}")
         rb_layout = QVBoxLayout(self.row_box)
         rb_layout.setContentsMargins(6, 4, 6, 4)
-        rb_layout.setSpacing(4)
+        rb_layout.setSpacing(6)
 
         self.cur_angle_lbl = self._create_row("Actual Measured Position", "0.0°")
         self.tgt_angle_lbl = self._create_row("Target Setpoint", "0.0°")
         self.err_lbl = self._create_row("Positioning Error", "0.0°")
-        self.motor_i_lbl = self._create_row("Motor Current Draw", "0.05 A")
-        self.motor_v_lbl = self._create_row("Motor Terminal Voltage", "12.0 V")
-        self.motor_state_lbl = self._create_row("Actuator Motion State", "IDLE")
+        self.motor_i_lbl = self._create_row("Motor Current Draw", "0.00 A")
+        self.motor_v_lbl = self._create_row("Motor Terminal Voltage", "0.0 V")
 
         self.rows = [
             self.cur_angle_lbl,
@@ -856,7 +742,6 @@ class TrackerPage(QWidget):
             self.err_lbl,
             self.motor_i_lbl,
             self.motor_v_lbl,
-            self.motor_state_lbl,
         ]
 
         for r in self.rows:
@@ -879,15 +764,6 @@ class TrackerPage(QWidget):
             self.target_slider,
             self.target_spin,
             self.set_tgt_btn,
-            self.jog_fast_east,
-            self.jog_east,
-            self.jog_center,
-            self.jog_west,
-            self.jog_fast_west,
-            self.btn_dawn,
-            self.btn_zenith,
-            self.btn_dusk,
-            self.btn_clean,
         ]
 
         return card
@@ -904,7 +780,7 @@ class TrackerPage(QWidget):
             if is_admin:
                 self.auth_icon.setText("🛡️")
                 self.auth_title.setText("ADMIN MODE ACTIVE")
-                self.auth_sub.setText("Actuator command & position controls unlocked")
+                self.auth_sub.setText("Position & operating mode controls unlocked")
                 self.auth_action_btn.setText("🚪 Logout")
                 self.auth_banner.setStyleSheet("""
                     QFrame#authBanner {
@@ -918,7 +794,7 @@ class TrackerPage(QWidget):
             else:
                 self.auth_icon.setText("🔒")
                 self.auth_title.setText("VIEW-ONLY MODE")
-                self.auth_sub.setText("Admin authorization required to command actuator")
+                self.auth_sub.setText("Admin authorization required for position & mode controls")
                 self.auth_action_btn.setText("🔑 Unlock Admin")
                 self.auth_banner.setStyleSheet("""
                     QFrame#authBanner {
@@ -969,7 +845,7 @@ class TrackerPage(QWidget):
 
         # Section Header
         hdr = QHBoxLayout()
-        self.sec_title = QLabel("ACTUATOR KINEMATICS & HARDWARE HEALTH DIAGNOSTICS")
+        self.sec_title = QLabel("TRACKER POSITIONING & HARDWARE DIAGNOSTICS")
         self.sec_title.setStyleSheet("font-size: 11px; font-weight: 800; color: #10B981; letter-spacing: 0.8px;")
         hdr.addWidget(self.sec_title)
         hdr.addStretch()
@@ -982,46 +858,46 @@ class TrackerPage(QWidget):
             title="ACTUAL POSITION",
             icon_symbol="📐",
             main_value="0.0°",
-            sub_status="Target: 0.0° • Aligned",
+            sub_status="Measured Tracker Angle",
             accent_color="#00F0FF",
         )
         grid.addWidget(self.kpi_pos, 0, 0)
 
+        self.kpi_target_diag = AutomotiveKpiTile(
+            title="TARGET SETPOINT",
+            icon_symbol="🎯",
+            main_value="0.0°",
+            sub_status="Hardware Raw Reference",
+            accent_color="#38BDF8",
+        )
+        grid.addWidget(self.kpi_target_diag, 0, 1)
+
         self.kpi_err = AutomotiveKpiTile(
             title="TRACKING ERROR",
-            icon_symbol="🎯",
+            icon_symbol="📏",
             main_value="0.00°",
             sub_status="Deadband: ±0.50°",
             accent_color="#10B981",
         )
-        grid.addWidget(self.kpi_err, 0, 1)
+        grid.addWidget(self.kpi_err, 0, 2)
 
         self.kpi_current = AutomotiveKpiTile(
             title="MOTOR DRAW",
             icon_symbol="⚡",
-            main_value="0.05 A",
+            main_value="0.00 A",
             sub_status="Limit: 2.50A • Nominal",
             accent_color="#06B6D4",
         )
-        grid.addWidget(self.kpi_current, 0, 2)
+        grid.addWidget(self.kpi_current, 1, 0)
 
         self.kpi_voltage = AutomotiveKpiTile(
-            title="TERMINAL VOLTAGE",
+            title="MOTOR VOLTAGE",
             icon_symbol="🔋",
-            main_value="12.0 V",
-            sub_status="DC Bus Nominal",
+            main_value="0.0 V",
+            sub_status="DC Drive Bus",
             accent_color="#8B5CF6",
         )
-        grid.addWidget(self.kpi_voltage, 1, 0)
-
-        self.kpi_velocity = AutomotiveKpiTile(
-            title="SLEW VELOCITY",
-            icon_symbol="🔄",
-            main_value="0.0° / s",
-            sub_status="Holding Brake Engaged",
-            accent_color="#F59E0B",
-        )
-        grid.addWidget(self.kpi_velocity, 1, 1)
+        grid.addWidget(self.kpi_voltage, 1, 1)
 
         self.kpi_safety = AutomotiveKpiTile(
             title="SAFETY LIMITS",
@@ -1104,27 +980,30 @@ class TrackerPage(QWidget):
             motor_voltage=data.motor_voltage,
         )
 
-        # 2. Update Footer Readouts
-        self.foot_angle.setText(f"Measured: {data.current_angle:+.1f}°")
-        self.foot_tgt.setText(f"Target: {data.target_angle:+.1f}°")
-        self.foot_err.setText(f"Error: {data.tracking_error:.2f}°")
+        # 2. Update Compact Footer Strip (Measured | Target | Error)
+        self.foot_angle.setText(f"{data.current_angle:+.1f}°")
+        self.foot_tgt.setText(f"{data.target_angle:+.1f}°")
+        self.foot_err.setText(f"{data.tracking_error:.2f}°")
         is_moving = "MOVING" in data.motor_state or abs(data.tracking_error) > 0.5
-        motor_label = "RUN" if is_moving else "IDLE"
-        self.foot_motor.setText(f"Motor: {data.motor_current:.2f}A [{motor_label}]")
 
-        # 3. Update Actuator Telemetry Rows
+        # 3. Update Telemetry Rows
         self.cur_angle_lbl.v.setText(f"{data.current_angle:+.2f}°")
         self.tgt_angle_lbl.v.setText(f"{data.target_angle:+.2f}°")
         self.err_lbl.v.setText(f"{data.tracking_error:.2f}°")
         self.motor_i_lbl.v.setText(f"{data.motor_current:.2f} A")
         self.motor_v_lbl.v.setText(f"{data.motor_voltage:.1f} V")
-        self.motor_state_lbl.v.setText(data.motor_state)
 
         # 4. Update Automotive KPI Diagnostic Tiles
         self.kpi_pos.set_data(
             value=f"{data.current_angle:+.1f}°",
-            sub_text=f"Tgt {data.target_angle:+.1f}° • Zenith",
+            sub_text=f"Raw Sensor: {data.raw_current_angle:.1f}°",
             accent_color="#00F0FF",
+        )
+
+        self.kpi_target_diag.set_data(
+            value=f"{data.target_angle:+.1f}°",
+            sub_text=f"Raw Target: {data.raw_target_angle:.1f}°",
+            accent_color="#38BDF8",
         )
 
         err_color = "#10B981" if data.tracking_error <= 0.5 else ("#F59E0B" if data.tracking_error <= 1.5 else "#EF4444")
@@ -1135,7 +1014,7 @@ class TrackerPage(QWidget):
         )
 
         curr_color = "#EF4444" if data.motor_current > 2.5 else ("#F59E0B" if data.motor_current > 1.5 else "#06B6D4")
-        curr_sub = "OVERCURRENT ALERT" if data.motor_current > 2.5 else ("Slew Active" if is_moving else "Idle Holding")
+        curr_sub = "OVERCURRENT ALERT" if data.motor_current > 2.5 else ("Motor Running" if is_moving else "Idle Holding")
         self.kpi_current.set_data(
             value=f"{data.motor_current:.2f} A",
             sub_text=curr_sub,
@@ -1144,16 +1023,8 @@ class TrackerPage(QWidget):
 
         self.kpi_voltage.set_data(
             value=f"{data.motor_voltage:.1f} V",
-            sub_text="DC Bus Nominal",
+            sub_text="DC Drive Bus",
             accent_color="#8B5CF6",
-        )
-
-        vel_str = "1.2° / s" if is_moving else "0.0° / s"
-        vel_sub = "Slewing to Setpoint" if is_moving else "Brake Holding"
-        self.kpi_velocity.set_data(
-            value=vel_str,
-            sub_text=vel_sub,
-            accent_color="#00F0FF" if is_moving else "#64748B",
         )
 
         # Mode badge update
