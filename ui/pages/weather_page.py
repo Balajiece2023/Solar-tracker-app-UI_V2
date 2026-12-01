@@ -241,7 +241,8 @@ class WeatherPage(QWidget):
         ctrl_row.addWidget(self.btn_dump_eth, 2)
 
         self.chk_auto_transfer = QCheckBox("⚡ Auto-Transfer on Weather Update")
-        self.chk_auto_transfer.setChecked(config.weather_ethernet_auto_transfer)
+        self.chk_auto_transfer.setChecked(False)
+        self.chk_auto_transfer.setVisible(False)
         self.chk_auto_transfer.setStyleSheet("font-size: 11px; font-weight: 600; color: #475569;")
         self.chk_auto_transfer.toggled.connect(self._on_auto_transfer_toggled)
         ctrl_row.addWidget(self.chk_auto_transfer, 2)

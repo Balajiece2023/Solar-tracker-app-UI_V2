@@ -430,6 +430,10 @@ WUNDERGROUND_API_KEY={config.wunderground_api_key}
 LATITUDE={config.latitude}
 LONGITUDE={config.longitude}
 
+# Weather Ethernet Transfer (Disabled by default)
+WEATHER_ETHERNET_AUTO_TRANSFER=False
+WEATHER_ETHERNET_FORMAT={config.weather_ethernet_format}
+
 # Storage
 DATABASE_URL={config.database_url}
 DATA_RETENTION_DAYS={config.data_retention_days}

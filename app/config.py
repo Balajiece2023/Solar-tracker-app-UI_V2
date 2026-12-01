@@ -41,7 +41,7 @@ class AppConfig(BaseModel):
     weather_refresh_interval_sec: int = 60
     latitude: float = 11.9416
     longitude: float = 79.8083
-    weather_ethernet_auto_transfer: bool = True
+    weather_ethernet_auto_transfer: bool = False
     weather_ethernet_format: str = "WXDATA"
 
     # Database
@@ -77,7 +77,7 @@ class AppConfig(BaseModel):
             weather_refresh_interval_sec=int(os.getenv("WEATHER_REFRESH_INTERVAL_SEC", "60")),
             latitude=float(os.getenv("LATITUDE", "11.9416")),
             longitude=float(os.getenv("LONGITUDE", "79.8083")),
-            weather_ethernet_auto_transfer=os.getenv("WEATHER_ETHERNET_AUTO_TRANSFER", "True").lower() in ("true", "1", "yes"),
+            weather_ethernet_auto_transfer=os.getenv("WEATHER_ETHERNET_AUTO_TRANSFER", "False").lower() in ("true", "1", "yes"),
             weather_ethernet_format=os.getenv("WEATHER_ETHERNET_FORMAT", "WXDATA"),
             database_url=os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'solartracker.db'}"),
             data_retention_days=int(os.getenv("DATA_RETENTION_DAYS", "30")),

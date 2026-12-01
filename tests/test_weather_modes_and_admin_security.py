@@ -390,6 +390,19 @@ class TestWeatherModesAndAdminSecurity(unittest.TestCase):
         self.assertEqual(tp.foot_tgt.text(), "+15.0°")
         self.assertEqual(tp.foot_err.text(), "2.50°")
 
+    def test_no_automatic_wxdata_transmission_from_system(self):
+        """Ensure system does NOT automatically transmit WXDATA- frames on weather updates."""
+        from unittest.mock import patch
+        from app.config import config
+        from services.weather_service import weather_service
+        from services.tracker_service import tracker_service
+
+        self.assertFalse(config.weather_ethernet_auto_transfer)
+        wx = WeatherData(temperature=19.9, wind_speed=0.0, wind_gust=0.3, wind_direction=45.0, rain_rate=0.0, pressure=1013.2, humidity=76.0)
+        with patch.object(tracker_service, "send_weather_record") as mock_send:
+            weather_service._on_weather_updated(wx)
+            mock_send.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -51,19 +51,10 @@ class WeatherService(QObject):
 
     @Slot(object)
     def _on_weather_updated(self, data: WeatherData):
-        """Persist weather reading to database and auto-transfer over Ethernet if enabled."""
+        """Persist weather reading to database (no automatic WXDATA Ethernet TX)."""
         now = datetime.now().timestamp()
         if now - self._last_save_time >= 30.0:
             weather_repo.add_reading(data)
             self._last_save_time = now
-
-        # Automatic Weather Station Record Transfer over Ethernet
-        if config.weather_ethernet_auto_transfer and (now - self._last_auto_transfer_time >= 5.0):
-            try:
-                from services.tracker_service import tracker_service
-                tracker_service.send_weather_record(data, config.weather_ethernet_format)
-                self._last_auto_transfer_time = now
-            except Exception as e:
-                app_logger.debug(f"Auto weather transfer skipped: {e}")
 
 weather_service = WeatherService()
