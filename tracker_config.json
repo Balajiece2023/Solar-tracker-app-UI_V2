@@ -15,6 +15,7 @@
     "email_interval_minutes": 60,
     "email_enabled": false,
     "device_id": "TRACKER001",
+    "recovery_verify_minutes": 5.0,
     "firebase_database_url": "",
     "firebase_api_key": "",
     "firebase_sync_enabled": false,

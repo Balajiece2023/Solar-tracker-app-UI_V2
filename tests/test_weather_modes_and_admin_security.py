@@ -27,6 +27,9 @@ class TestWeatherModesAndAdminSecurity(unittest.TestCase):
         auth_service.logout()
         weather_mode_service._last_trigger_times.clear()
         weather_mode_service._current_tiers.clear()
+        weather_mode_service._in_weather_defense = False
+        weather_mode_service._normal_since_ts = None
+        weather_mode_service._active_modes.clear()
         weather_mode_service._latest_tracker_data = None
         weather_mode_service._latest_weather_data = None
         self.dispatched_cmds = []
@@ -330,17 +333,23 @@ class TestWeatherModesAndAdminSecurity(unittest.TestCase):
         self.assertEqual(len(dlg_flood.tier_widgets), 0)
         self.assertEqual(dlg_flood.spin_thresh.value(), 1.0)
 
-        # 5. Role Unlock: Admin enables all inputs and buttons
+        # 5. Role Unlock: Admin enables all inputs (degree spinboxes, thresholds, recovery minutes)
         auth_service.login("Universal123")
         app.processEvents()
         dlg_wind_admin = WeatherModeConfigDialog("WIND")
         app.processEvents()
         self.assertTrue(dlg_wind_admin.save_btn.isEnabled())
         self.assertTrue(dlg_wind_admin.start_btn.isEnabled())
-        self.assertTrue(dlg_wind_admin.tier_widgets[0]["tx_input"].isEnabled())
+        self.assertTrue(dlg_wind_admin.recovery_spin.isEnabled())
+        self.assertTrue(dlg_wind_admin.tier_widgets[0]["angle_spin"].isEnabled())
         self.assertTrue(dlg_wind_admin.tier_widgets[0]["spin_thresh"].isEnabled())
-        self.assertTrue(dlg_wind_admin.tier_widgets[1]["tx_input"].isEnabled())
-        self.assertTrue(dlg_wind_admin.tier_widgets[2]["tx_input"].isEnabled())
+        self.assertTrue(dlg_wind_admin.tier_widgets[1]["angle_spin"].isEnabled())
+        self.assertTrue(dlg_wind_admin.tier_widgets[2]["angle_spin"].isEnabled())
+        # Verify no raw TX command input field is exposed in dialog
+        self.assertFalse(hasattr(dlg_wind_admin, "tx_input"))
+        self.assertEqual(dlg_wind_admin.tier_widgets[0]["angle_spin"].value(), -30.0)
+        self.assertEqual(dlg_wind_admin.tier_widgets[1]["angle_spin"].value(), -15.0)
+        self.assertEqual(dlg_wind_admin.tier_widgets[2]["angle_spin"].value(), 0.0)
 
     # -------------------------------------------------------------------------
     # 8. Cleanup: Simulator Removal, Motor Schematic, Single Battery & Tracker UI
@@ -402,6 +411,59 @@ class TestWeatherModesAndAdminSecurity(unittest.TestCase):
         with patch.object(tracker_service, "send_weather_record") as mock_send:
             weather_service._on_weather_updated(wx)
             mock_send.assert_not_called()
+
+    def test_degree_to_setang_and_recovery_to_track_mode(self):
+        """Verify Degree -> SETANG mapping and Track Mode (LP-0,1) recovery after verified normal minutes."""
+        import time as _time
+
+        # 1. Verify degree <-> SETANG conversion
+        self.assertEqual(weather_mode_service.degree_to_setang(-45.0), "SETANG-50")
+        self.assertEqual(weather_mode_service.degree_to_setang(-30.0), "SETANG-65")
+        self.assertEqual(weather_mode_service.degree_to_setang(0.0), "SETANG-95")
+        self.assertEqual(weather_mode_service.degree_to_setang(30.0), "SETANG-125")
+        self.assertEqual(weather_mode_service.degree_to_setang(45.0), "SETANG-140")
+        self.assertEqual(weather_mode_service.setang_to_degree("SETANG-65"), -30.0)
+        self.assertEqual(weather_mode_service.setang_to_degree("SETANG-95"), 0.0)
+
+        # Configure 2.0 minute normal recovery verification window
+        orig_min = weather_mode_service.get_recovery_verify_minutes()
+        try:
+            weather_mode_service.set_recovery_verify_minutes(2.0)
+
+            # 2. Trigger threshold hit -> Must send SETANG TX and enter defense state
+            wx_wind = WeatherData(wind_speed=40.0, temperature=26.0, rain_rate=0.0)
+            weather_mode_service._on_weather_data(wx_wind)
+            self.assertIn("SETANG-65", self.dispatched_cmds)
+            self.assertTrue(weather_mode_service._in_weather_defense)
+            self.assertIsNone(weather_mode_service._normal_since_ts)
+
+            # 3. Sensor values return to normal -> Verification timer starts, LP-0,1 NOT sent yet!
+            wx_normal = WeatherData(wind_speed=10.0, temperature=26.0, rain_rate=0.0)
+            weather_mode_service._on_weather_data(wx_normal)
+            self.assertTrue(weather_mode_service._in_weather_defense)
+            self.assertIsNotNone(weather_mode_service._normal_since_ts)
+            self.assertNotIn("LP-0,1", self.dispatched_cmds)
+
+            # 4. If sensor spikes above threshold mid-verification -> Timer resets & LP-0,1 NOT sent
+            weather_mode_service._normal_since_ts = _time.time() - 60.0  # 1 min elapsed out of 2
+            weather_mode_service._on_weather_data(wx_wind)
+            self.assertIsNone(weather_mode_service._normal_since_ts)
+            self.assertNotIn("LP-0,1", self.dispatched_cmds)
+
+            # 5. Back to normal again and verify full 2.0 minutes elapsed -> Sends LP-0,1 Track Mode!
+            weather_mode_service._on_weather_data(wx_normal)
+            self.assertIsNotNone(weather_mode_service._normal_since_ts)
+            weather_mode_service._normal_since_ts = _time.time() - 125.0  # 2m05s >= 2.0 min
+            restored_msgs = []
+            weather_mode_service.track_mode_restored.connect(lambda m: restored_msgs.append(m))
+            weather_mode_service._check_recovery_countdown()
+
+            self.assertFalse(weather_mode_service._in_weather_defense)
+            self.assertIsNone(weather_mode_service._normal_since_ts)
+            self.assertIn("LP-0,1", self.dispatched_cmds)
+            self.assertGreaterEqual(len(restored_msgs), 1)
+        finally:
+            weather_mode_service.set_recovery_verify_minutes(orig_min)
 
 
 if __name__ == "__main__":

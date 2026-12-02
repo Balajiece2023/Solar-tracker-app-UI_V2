@@ -505,7 +505,7 @@ class TrackerPage(QWidget):
         gmb_layout.setContentsMargins(6, 4, 6, 4)
         gmb_layout.setSpacing(6)
 
-        self.gmb_lbl = QLabel("General Modes (Hardware Command):")
+        self.gmb_lbl = QLabel("Operating Modes:")
         self.gmb_lbl.setStyleSheet("font-size: 10px; font-weight: 700; color: #CBD5E1;")
         gmb_layout.addWidget(self.gmb_lbl)
 
@@ -534,21 +534,21 @@ class TrackerPage(QWidget):
             }
         """
 
-        self.btn_track = QPushButton("☀️ TRACK (LP-0,1)")
+        self.btn_track = QPushButton("☀️ TRACK Mode")
         self.btn_track.setStyleSheet(gm_btn_style)
-        self.btn_track.setToolTip("Transmit LP-0,1 (Auto Sun Tracking)")
+        self.btn_track.setToolTip("Engage autonomous sun tracking mode")
         self.btn_track.clicked.connect(lambda: weather_mode_service.send_tx_command("LP-0,1"))
         gm_row.addWidget(self.btn_track)
 
-        self.btn_test = QPushButton("🔄 TEST (LP-1,0)")
+        self.btn_test = QPushButton("🔄 TEST / Loop Mode")
         self.btn_test.setStyleSheet(gm_btn_style)
-        self.btn_test.setToolTip("Transmit LP-1,0 (Continuous Loop Test Mode)")
+        self.btn_test.setToolTip("Engage continuous sweep test loop mode")
         self.btn_test.clicked.connect(lambda: weather_mode_service.send_tx_command("LP-1,0"))
         gm_row.addWidget(self.btn_test)
 
-        self.btn_stow_cmd = QPushButton("🛑 STOW (LP-0,0)")
+        self.btn_stow_cmd = QPushButton("🛑 STOW / Hold")
         self.btn_stow_cmd.setStyleSheet(gm_btn_style)
-        self.btn_stow_cmd.setToolTip("Transmit LP-0,0 (Hold & Stow Safe)")
+        self.btn_stow_cmd.setToolTip("Hold current position safely")
         self.btn_stow_cmd.clicked.connect(lambda: weather_mode_service.send_tx_command("LP-0,0"))
         gm_row.addWidget(self.btn_stow_cmd)
 
@@ -556,7 +556,7 @@ class TrackerPage(QWidget):
         cl.addWidget(self.gen_mode_box)
 
         # -------------------------------------------------------------
-        # Section 2: Position Modes (EAST, WEST, FLAT with configurable TX)
+        # Section 2: Position Modes (EAST, WEST, FLAT calibrated degrees)
         # -------------------------------------------------------------
         self.pos_mode_box = QFrame()
         self.pos_mode_box.setObjectName("posModeBox")
@@ -566,12 +566,12 @@ class TrackerPage(QWidget):
         pmb_layout.setSpacing(6)
 
         pm_header = QHBoxLayout()
-        self.pm_lbl = QLabel("Calibrated Position Modes:")
+        self.pm_lbl = QLabel("Calibrated Position Presets:")
         self.pm_lbl.setStyleSheet("font-size: 10px; font-weight: 700; color: #CBD5E1;")
         pm_header.addWidget(self.pm_lbl)
         pm_header.addStretch()
 
-        self.btn_pos_cfg = QPushButton("⚙️ Edit TX")
+        self.btn_pos_cfg = QPushButton("⚙️ Edit Angles")
         self.btn_pos_cfg.setStyleSheet("""
             QPushButton {
                 background: transparent;
@@ -599,19 +599,19 @@ class TrackerPage(QWidget):
 
         self.btn_east = QPushButton("🌅 EAST (-45°)")
         self.btn_east.setStyleSheet(gm_btn_style)
-        self.btn_east.setToolTip("Transmit Configured East Command (default SETANG-50)")
+        self.btn_east.setToolTip("Move tracker to configured East position")
         self.btn_east.clicked.connect(self._send_east_cmd)
         pm_row.addWidget(self.btn_east)
 
         self.btn_flat = QPushButton("☀️ FLAT (0°)")
         self.btn_flat.setStyleSheet(gm_btn_style)
-        self.btn_flat.setToolTip("Transmit Configured Flat Command (default SETANG-95)")
+        self.btn_flat.setToolTip("Move tracker to configured Flat safety position")
         self.btn_flat.clicked.connect(self._send_flat_cmd)
         pm_row.addWidget(self.btn_flat)
 
         self.btn_west = QPushButton("🌇 WEST (+45°)")
         self.btn_west.setStyleSheet(gm_btn_style)
-        self.btn_west.setToolTip("Transmit Configured West Command (default SETANG-140)")
+        self.btn_west.setToolTip("Move tracker to configured West position")
         self.btn_west.clicked.connect(self._send_west_cmd)
         pm_row.addWidget(self.btn_west)
 

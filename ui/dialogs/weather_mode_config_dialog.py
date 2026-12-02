@@ -1,4 +1,9 @@
-"""Weather Mode & Threshold Configuration Dialog for SolarTracker V2."""
+"""Weather Mode & Threshold Configuration Dialog for SolarTracker V2.
+
+All angle inputs use intuitive calibrated degrees (-60° to +60°) and translate internally
+into hardware SETANG-<raw> commands without exposing technical command strings.
+Includes configurable Normal Recovery Verification Time (in minutes) before returning to Track Mode.
+"""
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -7,7 +12,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QGridLayout,
     QLabel,
-    QLineEdit,
     QDoubleSpinBox,
     QComboBox,
     QPushButton,
@@ -26,14 +30,11 @@ from ui.dialogs.admin_login_dialog import AdminLoginDialog
 class WeatherModeConfigDialog(QDialog):
     """
     Configuration dialog for Weather Modes (WIND, RAIN, FLOOD, SNOW).
-    Parameters:
     - Threshold values (Wind Speed, Rain Rate/Accumulation, Temperature, Flood Probe)
-    - TX Command to transmit over Ethernet TCP
-    - Environment (Choose the dashboard scenario)
-    - Multi-threshold simultaneous collision overrides
-    - Two primary buttons: Save (save config) and Start (send TX command immediately)
-    - Role protection: Editable by Admin only; View-Only for normal users.
-    - Responsive layout with QScrollArea to prevent text overlapping/compression on all displays.
+    - Panel Target Angle (°) on threshold hit (internally translates to SETANG-<raw>)
+    - Auto-Return to Track Mode recovery verification duration (minutes)
+    - Dashboard Visual Environment scenario selector
+    - Multi-threshold simultaneous collision overrides (also in degrees)
     """
 
     SCENARIO_OPTIONS = [
@@ -58,10 +59,9 @@ class WeatherModeConfigDialog(QDialog):
         super().__init__(parent)
         self.mode_name = mode_name.upper()
         self.setWindowTitle(f"Weather Mode Configuration — {self.mode_name}")
-        
-        # Generous responsive sizing with minimum constraints to prevent text squishing
-        self.resize(620, 680)
-        self.setMinimumSize(540, 520)
+
+        self.resize(620, 720)
+        self.setMinimumSize(540, 540)
 
         self.setStyleSheet("""
             QDialog {
@@ -75,7 +75,7 @@ class WeatherModeConfigDialog(QDialog):
                 font-size: 12px;
                 min-height: 18px;
             }
-            QLineEdit, QDoubleSpinBox, QComboBox {
+            QDoubleSpinBox, QComboBox {
                 background-color: #1E293B;
                 border: 1px solid #475569;
                 border-radius: 6px;
@@ -85,11 +85,11 @@ class WeatherModeConfigDialog(QDialog):
                 font-weight: 700;
                 min-height: 32px;
             }
-            QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus {
+            QDoubleSpinBox:focus, QComboBox:focus {
                 border-color: #0284C7;
                 background-color: #0B132B;
             }
-            QLineEdit:disabled, QDoubleSpinBox:disabled, QComboBox:disabled {
+            QDoubleSpinBox:disabled, QComboBox:disabled {
                 background-color: #0F172A;
                 color: #64748B;
                 border-color: #334155;
@@ -223,7 +223,7 @@ class WeatherModeConfigDialog(QDialog):
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
 
-        # Tab 1: Single Mode Parameters wrapped in ScrollArea
+        # Tab 1: Mode Parameters & Normal Recovery
         self.tab_single_scroll = QScrollArea()
         self.tab_single_scroll.setWidgetResizable(True)
         self.tab_single_scroll.setFrameShape(QFrame.NoFrame)
@@ -232,9 +232,9 @@ class WeatherModeConfigDialog(QDialog):
         self.tab_single_widget.setStyleSheet("background-color: #0F172A;")
         self._setup_single_mode_tab()
         self.tab_single_scroll.setWidget(self.tab_single_widget)
-        self.tabs.addTab(self.tab_single_scroll, f"⚡ {self.mode_name} Parameters")
+        self.tabs.addTab(self.tab_single_scroll, f"⚡ {self.mode_name} Settings")
 
-        # Tab 2: Simultaneous Collision Overrides wrapped in ScrollArea
+        # Tab 2: Simultaneous Thresholds Matrix
         self.tab_collisions_scroll = QScrollArea()
         self.tab_collisions_scroll.setWidgetResizable(True)
         self.tab_collisions_scroll.setFrameShape(QFrame.NoFrame)
@@ -243,9 +243,9 @@ class WeatherModeConfigDialog(QDialog):
         self.tab_collisions_widget.setStyleSheet("background-color: #0F172A;")
         self._setup_collisions_tab()
         self.tab_collisions_scroll.setWidget(self.tab_collisions_widget)
-        self.tabs.addTab(self.tab_collisions_scroll, "⚔️ Simultaneous Thresholds Collision Matrix")
+        self.tabs.addTab(self.tab_collisions_scroll, "⚔️ Simultaneous Conditions Angles")
 
-        # 3. Bottom Controls Row (Save + Start Buttons)
+        # 3. Bottom Controls Row
         btn_row = QHBoxLayout()
 
         self.cancel_btn = QPushButton("Close")
@@ -255,17 +255,15 @@ class WeatherModeConfigDialog(QDialog):
 
         btn_row.addStretch()
 
-        # Start / Send TX Now Button
-        self.start_btn = QPushButton("🚀 Start (Send TX Now)")
+        self.start_btn = QPushButton("▶️ Start Mode")
         self.start_btn.setObjectName("startBtn")
-        self.start_btn.setToolTip("Immediately dispatch this mode's TX command and activate its environment scenario.")
+        self.start_btn.setToolTip("Move tracker to configured safety angle now and activate visual environment.")
         self.start_btn.clicked.connect(self._on_start_clicked)
         btn_row.addWidget(self.start_btn)
 
-        # Save Configuration Button
-        self.save_btn = QPushButton("💾 Save Config")
+        self.save_btn = QPushButton("💾 Save Settings")
         self.save_btn.setObjectName("saveBtn")
-        self.save_btn.setToolTip("Persist thresholds, TX command, and environment into configuration and arm the monitor.")
+        self.save_btn.setToolTip("Save thresholds, target panel angles, recovery time, and environment settings.")
         self.save_btn.clicked.connect(self._on_save_clicked)
         btn_row.addWidget(self.save_btn)
 
@@ -320,17 +318,18 @@ class WeatherModeConfigDialog(QDialog):
 
     def _apply_role_permissions(self):
         is_admin = auth_service.is_admin()
-        # Toggle inputs
         if hasattr(self, "enable_check"):
             self.enable_check.setEnabled(is_admin)
+        if hasattr(self, "recovery_spin"):
+            self.recovery_spin.setEnabled(is_admin)
 
         # Flood single widgets (if FLOOD)
-        if hasattr(self, "tx_input"):
-            self.tx_input.setEnabled(is_admin)
+        if hasattr(self, "angle_spin"):
+            self.angle_spin.setEnabled(is_admin)
         if hasattr(self, "env_combo"):
             self.env_combo.setEnabled(is_admin)
         if hasattr(self, "spin_thresh"):
-            self.spin_thresh.setEnabled(is_admin)
+            self.spin_thresh.setEnabled(is_admin and self.mode_name != "FLOOD")
         if hasattr(self, "spin_daily"):
             self.spin_daily.setEnabled(is_admin)
 
@@ -340,27 +339,27 @@ class WeatherModeConfigDialog(QDialog):
                 tw["spin_thresh"].setEnabled(is_admin)
             if tw.get("spin_daily"):
                 tw["spin_daily"].setEnabled(is_admin)
-            if tw.get("tx_input"):
-                tw["tx_input"].setEnabled(is_admin)
+            if tw.get("angle_spin"):
+                tw["angle_spin"].setEnabled(is_admin)
             if tw.get("env_combo"):
                 tw["env_combo"].setEnabled(is_admin)
-            if tw.get("test_btn"):
-                tw["test_btn"].setEnabled(is_admin)
+            if tw.get("apply_btn"):
+                tw["apply_btn"].setEnabled(is_admin)
             for b in tw.get("preset_btns", []):
                 b.setEnabled(is_admin)
 
-        if hasattr(self, "preset_buttons"):
-            for b in self.preset_buttons:
-                b.setEnabled(is_admin)
-        if hasattr(self, "pair_inputs"):
-            for inp in self.pair_inputs.values():
-                inp.setEnabled(is_admin)
+        for b in getattr(self, "preset_buttons", []):
+            b.setEnabled(is_admin)
+        for sp in getattr(self, "pair_angle_spins", {}).values():
+            sp.setEnabled(is_admin)
+        for b in getattr(self, "pair_apply_btns", []):
+            b.setEnabled(is_admin)
 
         self.save_btn.setEnabled(is_admin)
         self.start_btn.setEnabled(is_admin)
 
     # -------------------------------------------------------------------------
-    # Tab 1: Single Mode Setup (3 Tiers for WIND, RAIN, SNOW; 1 for FLOOD)
+    # Tab 1: Mode Setup
     # -------------------------------------------------------------------------
     def _setup_single_mode_tab(self):
         layout = QVBoxLayout(self.tab_single_widget)
@@ -372,7 +371,7 @@ class WeatherModeConfigDialog(QDialog):
         self.preset_buttons = []
 
         # Enable/Disable toggle
-        self.enable_check = QCheckBox(f"Enable automated real-time threshold monitoring for {self.mode_name}")
+        self.enable_check = QCheckBox(f"Enable automated protection for {self.mode_name}")
         self.enable_check.setChecked(cfg.get("enabled", True))
         self.enable_check.setStyleSheet("color: #E2E8F0; font-weight: 700; font-size: 12px; min-height: 22px;")
         layout.addWidget(self.enable_check)
@@ -382,6 +381,58 @@ class WeatherModeConfigDialog(QDialog):
         else:
             self._setup_three_tiers_mode_ui(layout, cfg)
 
+        # Normal Recovery Verification Timer Card (Applies across all weather modes)
+        rec_frame = QFrame()
+        rec_frame.setStyleSheet("""
+            QFrame {
+                background-color: #1E293B;
+                border: 1px solid #0EA5E960;
+                border-radius: 8px;
+            }
+        """)
+        rf_layout = QVBoxLayout(rec_frame)
+        rf_layout.setContentsMargins(14, 12, 14, 14)
+        rf_layout.setSpacing(8)
+
+        rec_hdr = QLabel("⏱️ Auto-Return to Track Mode (Normal Weather Verification)")
+        rec_hdr.setStyleSheet("font-weight: 800; color: #10B981; font-size: 12px; border: none;")
+        rf_layout.addWidget(rec_hdr)
+
+        rec_desc = QLabel(
+            "When weather values return to normal, the system verifies stability continuously for the duration below before switching back to Track Mode:"
+        )
+        rec_desc.setWordWrap(True)
+        rec_desc.setStyleSheet("color: #94A3B8; font-size: 11px; border: none;")
+        rf_layout.addWidget(rec_desc)
+
+        rec_row = QHBoxLayout()
+        rec_row.setSpacing(10)
+        lbl_rec = QLabel("Normal Verification Time:")
+        lbl_rec.setStyleSheet("color: #E2E8F0; font-weight: 700; font-size: 12px; border: none;")
+        rec_row.addWidget(lbl_rec)
+
+        self.recovery_spin = QDoubleSpinBox()
+        self.recovery_spin.setRange(0.5, 120.0)
+        self.recovery_spin.setSingleStep(0.5)
+        self.recovery_spin.setDecimals(1)
+        self.recovery_spin.setValue(weather_mode_service.get_recovery_verify_minutes())
+        self.recovery_spin.setSuffix(" min")
+        rec_row.addWidget(self.recovery_spin, 1)
+        rf_layout.addLayout(rec_row)
+
+        # Show current verification status if active
+        st = weather_mode_service.get_recovery_status()
+        status_txt = "Status: Normal monitoring"
+        if st.get("verifying"):
+            rem_min = st.get("remaining_sec", 0.0) / 60.0
+            status_txt = f"Status: Verifying normal weather ({rem_min:.1f} min remaining before Track Mode)"
+        elif st.get("in_defense"):
+            status_txt = f"Status: Protection active ({', '.join(st.get('active_modes', []))})"
+        self.recovery_status_lbl = QLabel(status_txt)
+        self.recovery_status_lbl.setStyleSheet("color: #38BDF8; font-size: 11px; font-weight: 600; border: none;")
+        rf_layout.addWidget(self.recovery_status_lbl)
+
+        layout.addWidget(rec_frame)
         layout.addStretch()
 
     def _setup_flood_mode_ui(self, layout: QVBoxLayout, cfg: dict):
@@ -397,65 +448,72 @@ class WeatherModeConfigDialog(QDialog):
         pf_layout.setContentsMargins(14, 12, 14, 14)
         pf_layout.setSpacing(10)
 
-        lbl_title = QLabel("🌊 Physical Flood Probe Telemetry Trigger:")
-        lbl_title.setStyleSheet("font-weight: 700; color: #38BDF8; font-size: 12px;")
+        lbl_title = QLabel("🌊 Pedestal Water Level Sensor Trigger:")
+        lbl_title.setStyleSheet("font-weight: 700; color: #38BDF8; font-size: 12px; border: none;")
         pf_layout.addWidget(lbl_title)
 
-        f_info = QLabel("Monitors 11th float field in incoming DATA- frame.\nTriggers automatically when hardware probe reports 1.0 (water detected on pedestal).")
-        f_info.setStyleSheet("color: #94A3B8; font-size: 11px; line-height: 1.4;")
+        f_info = QLabel("Triggers automatically when pedestal water sensor reports active flooding (1.0).")
+        f_info.setStyleSheet("color: #94A3B8; font-size: 11px; border: none;")
         pf_layout.addWidget(f_info)
 
         f_row = QHBoxLayout()
-        f_row.addWidget(QLabel("Active Sensor Bit Value:"))
+        lbl_b = QLabel("Active Sensor State:")
+        lbl_b.setStyleSheet("border: none;")
+        f_row.addWidget(lbl_b)
         self.spin_thresh = QDoubleSpinBox()
         self.spin_thresh.setValue(1.0)
         self.spin_thresh.setEnabled(False)
-        self.spin_thresh.setPrefix("Probe Active = ")
+        self.spin_thresh.setPrefix("Water Detected = ")
         f_row.addWidget(self.spin_thresh, 1)
         pf_layout.addLayout(f_row)
         layout.addWidget(param_frame)
 
-        # TX Command
-        tx_frame = QFrame()
-        tx_frame.setStyleSheet("""
+        # Target Angle Card (in Degrees)
+        ang_frame = QFrame()
+        ang_frame.setStyleSheet("""
             QFrame {
                 background-color: #1E293B;
                 border: 1px solid #334155;
                 border-radius: 8px;
             }
         """)
-        tx_layout = QVBoxLayout(tx_frame)
-        tx_layout.setContentsMargins(14, 12, 14, 14)
-        tx_layout.setSpacing(8)
+        ang_layout = QVBoxLayout(ang_frame)
+        ang_layout.setContentsMargins(14, 12, 14, 14)
+        ang_layout.setSpacing(8)
 
-        lbl_tx_title = QLabel("📡 Hardware Ethernet TX Command to Transmit:")
-        lbl_tx_title.setStyleSheet("font-weight: 700; color: #38BDF8; font-size: 12px;")
-        tx_layout.addWidget(lbl_tx_title)
+        lbl_ang_title = QLabel("📐 Target Panel Angle When Flood Detected (°):")
+        lbl_ang_title.setStyleSheet("font-weight: 700; color: #38BDF8; font-size: 12px; border: none;")
+        ang_layout.addWidget(lbl_ang_title)
 
-        self.tx_input = QLineEdit(cfg.get("tx_cmd", "SETANG-95"))
-        tx_layout.addWidget(self.tx_input)
+        self.angle_spin = QDoubleSpinBox()
+        self.angle_spin.setRange(-60.0, 60.0)
+        self.angle_spin.setSingleStep(5.0)
+        self.angle_spin.setDecimals(1)
+        self.angle_spin.setSuffix(" °")
+        self.angle_spin.setValue(weather_mode_service.setang_to_degree(cfg.get("tx_cmd", "SETANG-95"), 0.0))
+        ang_layout.addWidget(self.angle_spin)
 
         preset_row = QHBoxLayout()
         preset_row.setSpacing(8)
         lbl_pr = QLabel("Presets:")
-        lbl_pr.setStyleSheet("color: #94A3B8; font-size: 11px; font-weight: 600;")
+        lbl_pr.setStyleSheet("color: #94A3B8; font-size: 11px; font-weight: 600; border: none;")
         preset_row.addWidget(lbl_pr)
 
         presets = [
-            ("Stow Flat (0°)", "SETANG-95"),
-            ("Drain (+30°)", "SETANG-125"),
-            ("Shed (+50°)", "SETANG-145"),
-            ("Hold Safe", "LP-0,0"),
+            ("Flat (0°)", 0.0),
+            ("Tilt (+30°)", 30.0),
+            ("Steep (+45°)", 45.0),
+            ("East (-45°)", -45.0),
         ]
-        for name, cmd in presets:
+        for name, deg in presets:
             btn = QPushButton(name)
             btn.setObjectName("presetBtn")
-            btn.clicked.connect(lambda _, c=cmd: self.tx_input.setText(c))
+            btn.clicked.connect(lambda _, d=deg: self.angle_spin.setValue(d))
             preset_row.addWidget(btn)
             self.preset_buttons.append(btn)
         preset_row.addStretch()
-        tx_layout.addLayout(preset_row)
-        layout.addWidget(tx_frame)
+        ang_layout.addLayout(preset_row)
+        layout.addWidget(ang_frame)
 
         # Environment
         env_frame = QFrame()
@@ -470,15 +528,15 @@ class WeatherModeConfigDialog(QDialog):
         env_layout.setContentsMargins(14, 12, 14, 14)
         env_layout.setSpacing(8)
 
-        lbl_env_title = QLabel("🎨 Environment (Choose Dashboard Visual Scenario):")
-        lbl_env_title.setStyleSheet("font-weight: 700; color: #38BDF8; font-size: 12px;")
+        lbl_env_title = QLabel("🎨 Environment (Dashboard Visual Scenario):")
+        lbl_env_title.setStyleSheet("font-weight: 700; color: #38BDF8; font-size: 12px; border: none;")
         env_layout.addWidget(lbl_env_title)
 
         self.env_combo = QComboBox()
         cur_env = cfg.get("environment", "FLOODING")
         selected_idx = 0
         for i, (env_code, label) in enumerate(self.SCENARIO_OPTIONS):
-            self.env_combo.addItem(f"{label} [{env_code}]", env_code)
+            self.env_combo.addItem(f"{label}", env_code)
             if env_code == cur_env:
                 selected_idx = i
         self.env_combo.setCurrentIndex(selected_idx)
@@ -496,25 +554,25 @@ class WeatherModeConfigDialog(QDialog):
                 "badge_bg": "#EAB30820",
                 "badge_border": "#EAB308",
                 "badge_color": "#FDE047",
-                "desc": "Initial threshold crossing. Precautionary tilt adjustment.",
+                "desc": "Precautionary tilt position",
             },
             {
                 "badge": "🟠 Level 2: High / Severe Risk",
                 "badge_bg": "#F9731620",
                 "badge_border": "#F97316",
                 "badge_color": "#FDBA74",
-                "desc": "Severe weather intensification. Deep deflection defense.",
+                "desc": "Severe deflection posture",
             },
             {
                 "badge": "🔴 Level 3: Extreme / Storm Force",
                 "badge_bg": "#EF444420",
                 "badge_border": "#EF4444",
                 "badge_color": "#FCA5A5",
-                "desc": "Critical hazard threshold. Immediate stow flat / safe lock.",
+                "desc": "Critical hazard safety position",
             },
         ]
 
-        info_lbl = QLabel(f"Configure 3 threshold tiers for {self.mode_name}. Each threshold hit transmits its own dedicated TX command:")
+        info_lbl = QLabel(f"Set 3 threshold tiers for {self.mode_name} and choose the panel angle (in degrees) for each level:")
         info_lbl.setStyleSheet("color: #94A3B8; font-size: 11px; min-height: 18px;")
         layout.addWidget(info_lbl)
 
@@ -551,7 +609,7 @@ class WeatherModeConfigDialog(QDialog):
             h_row.addStretch()
 
             desc_lbl = QLabel(meta["desc"])
-            desc_lbl.setStyleSheet("color: #64748B; font-size: 10px; font-style: italic;")
+            desc_lbl.setStyleSheet("color: #64748B; font-size: 10px; font-style: italic; border: none;")
             h_row.addWidget(desc_lbl)
             tc_layout.addLayout(h_row)
 
@@ -562,8 +620,8 @@ class WeatherModeConfigDialog(QDialog):
             if self.mode_name == "WIND":
                 w_row = QHBoxLayout()
                 w_row.setSpacing(10)
-                lbl_param = QLabel(f"Wind Speed Threshold (km/h) >")
-                lbl_param.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 700; min-height: 20px;")
+                lbl_param = QLabel("Wind Speed Threshold (km/h) >")
+                lbl_param.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 700; min-height: 20px; border: none;")
                 w_row.addWidget(lbl_param)
 
                 spin_thresh = QDoubleSpinBox()
@@ -580,7 +638,7 @@ class WeatherModeConfigDialog(QDialog):
                 r_grid.setSpacing(8)
 
                 lbl_r1 = QLabel("Precipitation Rate >")
-                lbl_r1.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 700;")
+                lbl_r1.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 700; border: none;")
                 r_grid.addWidget(lbl_r1, 0, 0)
 
                 spin_thresh = QDoubleSpinBox()
@@ -592,7 +650,7 @@ class WeatherModeConfigDialog(QDialog):
                 r_grid.addWidget(spin_thresh, 0, 1)
 
                 lbl_r2 = QLabel("OR Daily Accumulation >")
-                lbl_r2.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 700;")
+                lbl_r2.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 700; border: none;")
                 r_grid.addWidget(lbl_r2, 1, 0)
 
                 spin_daily = QDoubleSpinBox()
@@ -608,8 +666,8 @@ class WeatherModeConfigDialog(QDialog):
             elif self.mode_name == "SNOW":
                 s_row = QHBoxLayout()
                 s_row.setSpacing(10)
-                lbl_param = QLabel(f"Temperature Threshold (°C) ≤")
-                lbl_param.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 700; min-height: 20px;")
+                lbl_param = QLabel("Temperature Threshold (°C) ≤")
+                lbl_param.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 700; min-height: 20px; border: none;")
                 s_row.addWidget(lbl_param)
 
                 spin_thresh = QDoubleSpinBox()
@@ -621,48 +679,53 @@ class WeatherModeConfigDialog(QDialog):
                 s_row.addWidget(spin_thresh, 1)
                 tc_layout.addLayout(s_row)
 
-            # TX Command & Test Row
-            tx_row = QHBoxLayout()
-            tx_row.setSpacing(8)
-            lbl_tx = QLabel("TX Command on Hit:")
-            lbl_tx.setStyleSheet("color: #38BDF8; font-size: 11px; font-weight: 700; min-height: 20px;")
-            tx_row.addWidget(lbl_tx)
+            # Target Panel Angle (Degrees) & Apply Button
+            ang_row = QHBoxLayout()
+            ang_row.setSpacing(8)
+            lbl_ang = QLabel("Target Panel Angle (°):")
+            lbl_ang.setStyleSheet("color: #38BDF8; font-size: 11px; font-weight: 700; min-height: 20px; border: none;")
+            ang_row.addWidget(lbl_ang)
 
             default_tx = ["SETANG-65", "SETANG-80", "SETANG-95"][i] if self.mode_name == "WIND" else (
                 ["SETANG-110", "SETANG-125", "SETANG-140"][i] if self.mode_name == "RAIN" else
                 ["SETANG-115", "SETANG-135", "SETANG-150"][i]
             )
-            tx_input = QLineEdit(t_data.get("tx_cmd", default_tx))
-            tx_row.addWidget(tx_input, 1)
+            default_deg = weather_mode_service.setang_to_degree(t_data.get("tx_cmd", default_tx), 0.0)
 
-            test_btn = QPushButton("🚀 Test TX")
-            test_btn.setObjectName("presetBtn")
-            test_btn.setToolTip(f"Transmit Level {i+1} command immediately over Ethernet TCP")
-            test_btn.clicked.connect(lambda _, inp=tx_input: weather_mode_service.send_tx_command(inp.text().strip()))
-            tx_row.addWidget(test_btn)
-            tc_layout.addLayout(tx_row)
+            angle_spin = QDoubleSpinBox()
+            angle_spin.setRange(-60.0, 60.0)
+            angle_spin.setSingleStep(5.0)
+            angle_spin.setDecimals(1)
+            angle_spin.setSuffix(" °")
+            angle_spin.setValue(default_deg)
+            ang_row.addWidget(angle_spin, 1)
 
-            # Presets row
+            apply_btn = QPushButton("▶️ Apply Angle")
+            apply_btn.setObjectName("presetBtn")
+            apply_btn.setToolTip(f"Move panels to Level {i+1} target angle immediately")
+            apply_btn.clicked.connect(lambda _, sp=angle_spin: weather_mode_service.send_angle_command(sp.value()))
+            ang_row.addWidget(apply_btn)
+            tc_layout.addLayout(ang_row)
+
+            # Friendly Degree Presets Row
             pr_row = QHBoxLayout()
             pr_row.setSpacing(6)
-            lbl_p = QLabel("Presets:")
-            lbl_p.setStyleSheet("color: #64748B; font-size: 10px; font-weight: 600;")
+            lbl_p = QLabel("Quick Angles:")
+            lbl_p.setStyleSheet("color: #64748B; font-size: 10px; font-weight: 600; border: none;")
             pr_row.addWidget(lbl_p)
 
-            tier_presets = [
-                ("SETANG-65", "Tilt 65°"),
-                ("SETANG-80", "Tilt 80°"),
-                ("SETANG-95", "Flat 0°"),
-                ("SETANG-110", "Tilt 110°"),
-                ("SETANG-125", "Drain 30°"),
-                ("SETANG-140", "Shed 45°"),
-                ("LP-0,0", "Hold Safe"),
+            degree_presets = [
+                ("-30°", -30.0),
+                ("-15°", -15.0),
+                ("0° (Flat)", 0.0),
+                ("+30°", 30.0),
+                ("+45°", 45.0),
             ]
             preset_btns = []
-            for cmd, name in tier_presets[:4]:
-                p_btn = QPushButton(f"{cmd}")
+            for p_name, deg_val in degree_presets:
+                p_btn = QPushButton(p_name)
                 p_btn.setObjectName("presetBtn")
-                p_btn.clicked.connect(lambda _, c=cmd, inp=tx_input: inp.setText(c))
+                p_btn.clicked.connect(lambda _, d=deg_val, sp=angle_spin: sp.setValue(d))
                 pr_row.addWidget(p_btn)
                 preset_btns.append(p_btn)
             pr_row.addStretch()
@@ -672,7 +735,7 @@ class WeatherModeConfigDialog(QDialog):
             env_row = QHBoxLayout()
             env_row.setSpacing(8)
             lbl_e = QLabel("Environment:")
-            lbl_e.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 600;")
+            lbl_e.setStyleSheet("color: #CBD5E1; font-size: 11px; font-weight: 600; border: none;")
             env_row.addWidget(lbl_e)
 
             env_combo = QComboBox()
@@ -682,7 +745,7 @@ class WeatherModeConfigDialog(QDialog):
             cur_env = t_data.get("environment", default_env)
             sel_idx = 0
             for idx, (ecode, elabel) in enumerate(self.SCENARIO_OPTIONS):
-                env_combo.addItem(f"{elabel} [{ecode}]", ecode)
+                env_combo.addItem(f"{elabel}", ecode)
                 if ecode == cur_env:
                     sel_idx = idx
             env_combo.setCurrentIndex(sel_idx)
@@ -691,22 +754,19 @@ class WeatherModeConfigDialog(QDialog):
 
             layout.addWidget(tier_card)
 
-            # Store widget record
             self.tier_widgets.append({
                 "level": i + 1,
                 "label": meta["badge"],
                 "spin_thresh": spin_thresh,
                 "spin_daily": spin_daily,
-                "tx_input": tx_input,
+                "angle_spin": angle_spin,
                 "env_combo": env_combo,
-                "test_btn": test_btn,
+                "apply_btn": apply_btn,
                 "preset_btns": preset_btns,
             })
 
-        layout.addStretch()
-
     # -------------------------------------------------------------------------
-    # Tab 2: Simultaneous Collision Matrix Setup
+    # Tab 2: Simultaneous Conditions Angle Overrides (Degrees -> SETANG)
     # -------------------------------------------------------------------------
     def _setup_collisions_tab(self):
         layout = QVBoxLayout(self.tab_collisions_widget)
@@ -714,25 +774,26 @@ class WeatherModeConfigDialog(QDialog):
         layout.setSpacing(12)
 
         info = QLabel(
-            "When two weather thresholds meet at the same time (e.g. High Wind + Heavy Rain),\n"
-            "the system dispatches the dedicated saved TX command configured below for that pair:"
+            "When two weather thresholds are exceeded at the same time (e.g. High Wind + Heavy Rain),\n"
+            "the tracker moves to the priority panel angle (in degrees) configured below:"
         )
         info.setWordWrap(True)
         info.setStyleSheet("color: #94A3B8; font-size: 11px; line-height: 1.4; min-height: 32px;")
         layout.addWidget(info)
 
         pairs = weather_mode_service.get_all_collision_pairs()
-        self.pair_inputs = {}
+        self.pair_angle_spins = {}
+        self.pair_apply_btns = []
 
         grid = QGridLayout()
         grid.setSpacing(10)
 
         pair_keys = [
-            ("WIND+RAIN", "💨 WIND + 🌧️ RAIN Co-occurrence:"),
-            ("WIND+FLOOD", "💨 WIND + 🌊 FLOOD Co-occurrence:"),
-            ("RAIN+FLOOD", "🌧️ RAIN + 🌊 FLOOD Co-occurrence:"),
-            ("WIND+SNOW", "💨 WIND + ❄️ SNOW Co-occurrence:"),
-            ("RAIN+SNOW", "🌧️ RAIN + ❄️ SNOW Co-occurrence:"),
+            ("WIND+RAIN", "💨 WIND + 🌧️ RAIN Together:"),
+            ("WIND+FLOOD", "💨 WIND + 🌊 FLOOD Together:"),
+            ("RAIN+FLOOD", "🌧️ RAIN + 🌊 FLOOD Together:"),
+            ("WIND+SNOW", "💨 WIND + ❄️ SNOW Together:"),
+            ("RAIN+SNOW", "🌧️ RAIN + ❄️ SNOW Together:"),
         ]
 
         for row, (pkey, plabel) in enumerate(pair_keys):
@@ -740,13 +801,20 @@ class WeatherModeConfigDialog(QDialog):
             lbl.setStyleSheet("font-size: 11px; font-weight: 700; color: #CBD5E1; min-height: 28px;")
             grid.addWidget(lbl, row, 0)
 
-            inp = QLineEdit(pairs.get(pkey, "SETANG-95"))
-            self.pair_inputs[pkey] = inp
-            grid.addWidget(inp, row, 1)
+            deg_val = weather_mode_service.setang_to_degree(pairs.get(pkey, "SETANG-95"), 0.0)
+            sp = QDoubleSpinBox()
+            sp.setRange(-60.0, 60.0)
+            sp.setSingleStep(5.0)
+            sp.setDecimals(1)
+            sp.setSuffix(" °")
+            sp.setValue(deg_val)
+            self.pair_angle_spins[pkey] = sp
+            grid.addWidget(sp, row, 1)
 
-            btn = QPushButton("Test TX")
+            btn = QPushButton("Apply Angle")
             btn.setObjectName("presetBtn")
-            btn.clicked.connect(lambda _, k=pkey: weather_mode_service.send_tx_command(self.pair_inputs[k].text()))
+            btn.clicked.connect(lambda _, spin=sp: weather_mode_service.send_angle_command(spin.value()))
+            self.pair_apply_btns.append(btn)
             grid.addWidget(btn, row, 2)
 
         layout.addLayout(grid)
@@ -757,7 +825,7 @@ class WeatherModeConfigDialog(QDialog):
     # -------------------------------------------------------------------------
     def _on_save_clicked(self):
         if not auth_service.is_admin():
-            QMessageBox.warning(self, "Unauthorized", "Administrator authentication required to save configuration.")
+            QMessageBox.warning(self, "Unauthorized", "Administrator authentication required to save settings.")
             return
 
         cfg = weather_mode_service.get_mode_config(self.mode_name)
@@ -765,16 +833,17 @@ class WeatherModeConfigDialog(QDialog):
 
         if self.mode_name == "FLOOD":
             cfg["threshold"] = 1.0
-            cfg["tx_cmd"] = self.tx_input.text().strip()
+            cfg["tx_cmd"] = weather_mode_service.degree_to_setang(self.angle_spin.value())
             cfg["environment"] = self.env_combo.currentData()
         else:
-            # 3 Tiers for WIND, RAIN, SNOW
             thresholds = []
             for tw in self.tier_widgets:
+                deg_val = tw["angle_spin"].value()
+                tx_cmd = weather_mode_service.degree_to_setang(deg_val)
                 t_dict = {
                     "level": tw["level"],
                     "label": tw["label"],
-                    "tx_cmd": tw["tx_input"].text().strip(),
+                    "tx_cmd": tx_cmd,
                     "environment": tw["env_combo"].currentData(),
                 }
                 if self.mode_name in ("WIND", "SNOW"):
@@ -795,44 +864,43 @@ class WeatherModeConfigDialog(QDialog):
                     cfg["threshold_rate"] = thresholds[0]["threshold_rate"]
                     cfg["threshold_daily"] = thresholds[0]["threshold_daily"]
 
-        # Update mode config
+        # Persist recovery verify minutes + mode config + collision angles
+        weather_mode_service.set_recovery_verify_minutes(self.recovery_spin.value())
         weather_mode_service.update_mode_config(self.mode_name, cfg)
 
-        # Update collision pairs
-        for pkey, inp in self.pair_inputs.items():
-            weather_mode_service.set_collision_pair_tx(pkey, inp.text().strip())
+        for pkey, sp in self.pair_angle_spins.items():
+            weather_mode_service.set_collision_pair_tx(pkey, weather_mode_service.degree_to_setang(sp.value()))
 
         QMessageBox.information(
             self,
-            "Configuration Persisted",
-            f"Successfully saved {self.mode_name} mode settings (3 threshold tiers) and collision matrix to tracker_config.json.\nLive monitor is armed.",
+            "Settings Saved",
+            f"Saved {self.mode_name} threshold settings, target panel angles (°), and {self.recovery_spin.value():.1f} min Track recovery verification time.",
         )
         self.accept()
 
     def _on_start_clicked(self):
         if not auth_service.is_admin():
-            QMessageBox.warning(self, "Unauthorized", "Administrator authentication required to transmit commands.")
+            QMessageBox.warning(self, "Unauthorized", "Administrator authentication required.")
             return
 
         if self.mode_name == "FLOOD":
-            tx_cmd = self.tx_input.text().strip()
+            deg_val = self.angle_spin.value()
             env = self.env_combo.currentData()
         else:
             if self.tier_widgets:
-                tx_cmd = self.tier_widgets[0]["tx_input"].text().strip()
+                deg_val = self.tier_widgets[0]["angle_spin"].value()
                 env = self.tier_widgets[0]["env_combo"].currentData()
             else:
-                tx_cmd = "SETANG-95"
+                deg_val = 0.0
                 env = "NORMAL_SUNNY"
 
-        # Execute immediately
-        weather_mode_service.send_tx_command(tx_cmd)
+        weather_mode_service.send_angle_command(deg_val)
         if env:
             weather_mode_service.activate_scenario(env)
 
         QMessageBox.information(
             self,
-            "Mode Triggered",
-            f"Transmitted TX Command: {tx_cmd}\nActivated Environment Scenario: {env}",
+            "Mode Activated",
+            f"Panel target angle set to {deg_val:+.1f}°\nDashboard environment activated.",
         )
         self.accept()
